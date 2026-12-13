@@ -4,6 +4,7 @@
 import { Hono, type Context } from "hono";
 import { COSMETICS, EYES, isUnlocked, levelInfo, SPECIES, type Slot } from "../../shared/levels";
 import { isPetColor } from "../../shared/petgrid";
+import { bandsProblem, cleanBands, type EmaBand } from "../../shared/emaplan";
 import { FONT_IDS, TITLE_FONTS, type TitleFont } from "../../shared/fonts";
 import { DEFAULT_SETTINGS, EDITABLE_SETTINGS } from "../../shared/rules";
 import { claimAchievement } from "../achievements";
@@ -54,7 +55,7 @@ import { isClockTime } from "../../shared/dates";
 import { isPalette, THEME_CHOICES, type ThemeChoice } from "../../shared/themes";
 import { buildState } from "../state";
 
-export const VERSION = "2.9.0";
+export const VERSION = "2.10.0";
 
 type GameEnv = { Bindings: { DB: D1Database; VAPID?: Vapid | null; CHAR_ID?: string | null } };
 type C = Context<GameEnv>;
@@ -242,6 +243,12 @@ gameApp.put("/api/settings", (c) =>
     const level = levelInfo(ctx.before.xp).level;
     for (const [k, v] of Object.entries(b)) {
       if (!EDITABLE_SETTINGS.includes(k)) throw bad(`Unknown setting: ${k}`);
+      if (k === "ema_bands") {
+        const problem = bandsProblem(v);
+        if (problem) throw bad(problem);
+        stmts.push(settingStmt(ctx, k, cleanBands(v as EmaBand[])));
+        continue;
+      }
       const def = (DEFAULT_SETTINGS as unknown as Record<string, unknown>)[k];
       let val: unknown = v;
       if (typeof def === "number") {

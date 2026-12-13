@@ -3,6 +3,7 @@ import { addDays, closedThrough, closesAt, daysBetween, gameDate, isDate, isDue,
 import { LEVEL_HATS, levelInfo, titleFor, type Rarity } from "../shared/levels";
 import { drainHp, OVERDUE_DAYS, priorityOf, todoPay } from "../shared/priority";
 import { nextOccurrence, parseRepeat, questDue } from "../shared/schedule";
+import { bandsOf } from "../shared/emaplan";
 import { DEFAULT_SETTINGS, streakMultiplier, type Settings } from "../shared/rules";
 import { unitPrice } from "../shared/pricing";
 import type { Fx } from "../shared/types";
@@ -89,6 +90,7 @@ export function parseSettings(list: { key: string; value: string }[]): Settings 
     }
   }
   if (!Array.isArray(s.hats)) s.hats = [];
+  s.ema_bands = bandsOf(s.ema_bands);
   // Never let a bad value (e.g. from an imported backup) brick the app.
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
     if (typeof v === "number") s[k] = Number.isFinite(Number(s[k])) ? Number(s[k]) : v;

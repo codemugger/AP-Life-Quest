@@ -1,6 +1,7 @@
-// Body → Trends: a few plain lines about calories (30-day EMA, last 3 days) and how weight moved
+// Body → Trends: a few plain lines about calories (30-day EMA and its band, last 3 days) and how weight moved
 // over the past week and month, sorted into steady / minor / sharp so the headline is clear.
 import { addDays, daysBetween } from "../shared/dates";
+import { bandOf, bandsOf, type EmaBand } from "../shared/emaplan";
 import { ema, sma } from "../shared/health";
 
 export interface Pt {
@@ -58,7 +59,7 @@ export function weightMove(weights: Pt[], span: 7 | 30) {
   return { delta, from: then, to: now, move: classify(delta, span === 7 ? BANDS.week : BANDS.month) };
 }
 
-export function bodyTrends({ calories, weights, budget, today }: { calories: Pt[]; weights: Pt[]; budget: number | null; today: string }) {
+export function bodyTrends({ calories, weights, budget, today, bands }: { calories: Pt[]; weights: Pt[]; budget: number | null; today: string; bands?: EmaBand[] }) {
   const lines: Line[] = [];
   // ---- calories ----
   const lastCal = calories[calories.length - 1];
@@ -69,15 +70,19 @@ export function bodyTrends({ calories, weights, budget, today }: { calories: Pt[
     const vals = calories.map((c) => c.value);
     const e = ema(vals, 30).at(-1)!;
     const d3 = sma(vals, 3).at(-1)!;
+    // your band (e.g. 🟢 Good) and how close the next one up is
+    const bs = bandsOf(bands);
+    const { band, index } = bandOf(e, bs);
+    const next = bs[index + 1];
+    const named = `${band.emoji} ${band.name}`.trim();
+    const gap = next ? `, ${kcal(next.from - Math.round(e))} below ${`${next.emoji} ${next.name}`.trim()}` : "";
+    const tone: Tone = index === 0 ? "good" : index === 1 ? "warn" : "bad";
     if (budget) {
       const diff = e - budget;
       overBudget = diff > 0;
-      lines.push(
-        diff <= 0
-          ? { icon: "📉", text: `30-day EMA ${kcal(e)}: ${kcal(-diff)} under your ${kcal(budget)} budget.`, tone: "good" }
-          : { icon: "📈", text: `30-day EMA ${kcal(e)}: ${kcal(diff)} over your ${kcal(budget)} budget.`, tone: diff > budget * 0.05 ? "bad" : "warn" },
-      );
-    } else lines.push({ icon: "📉", text: `30-day EMA ${kcal(e)}.`, tone: "neutral" });
+      const vsBudget = diff <= 0 ? `${kcal(-diff)} under your ${kcal(budget)} budget` : `${kcal(diff)} over your ${kcal(budget)} budget`;
+      lines.push({ icon: diff <= 0 ? "📉" : "📈", text: `30-day EMA ${kcal(e)}: ${named}${gap}; ${vsBudget}.`, tone });
+    } else lines.push({ icon: "📉", text: `30-day EMA ${kcal(e)}: ${named}${gap}.`, tone });
     const pct = Math.round(((d3 - e) / e) * 100);
     runningHigh = pct >= 5;
     lines.push(

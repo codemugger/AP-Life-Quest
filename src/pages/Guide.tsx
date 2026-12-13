@@ -229,6 +229,16 @@ const CHAPTERS: Chapter[] = [
           (days without a log are skipped, not counted as 0). Example: EMA 1,800 and today 2,400 → 0.065 × 2,400 + 0.935 × 1,800 ≈ <b>1,839</b>. The{" "}
           <b>3DMA</b> is simpler: the plain average of your last 3 logged days, so it reacts fast while the EMA shows the trend.
         </li>
+        <li>
+          <b>30EMA bands</b>: your EMA gets a label like BMI does: 🟢 Good (below 2,000), 🟡 Moderate (2,000–2,300), 🟠 Unhealthy (2,301–3,000), 🔴 Very
+          Unhealthy (3,001–4,000), 🟣 Hazardous (4,001–5,000) and 🟤 Emergency (5,001 and up). The label goes by the whole number you see. Change names, emoji,
+          colours and ranges, or add and remove bands, with 🎨 Bands on the planner (↺ puts the 6 back).
+        </li>
+        <li>
+          <b>🔮 30-day EMA planner</b> (Body): type how much more you might eat today to see today's new total, the EMA it would give and its band, plus how
+          much more keeps you in your band. Each extra kcal today moves the EMA by α ≈ 0.065 kcal, so +2,000 kcal is about +129. Below that, pick a number of
+          days and a daily intake to see where the EMA lands day by day (it assumes you log every day; a steady intake pulls the EMA toward it).
+        </li>
         <li>"Add" trackers (water, CSD hours) sum up during the day; "set" trackers (weight, calories) keep one value per day.</li>
         <li>Make your own trackers with ＋ Tracker; then link quests, trophies and vouchers to them.</li>
         <li>
