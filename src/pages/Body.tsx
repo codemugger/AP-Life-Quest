@@ -1,11 +1,13 @@
 // Body: weight / BMI / calories at a glance, charts, and every tracker (built-in + custom).
 import { useEffect, useMemo, useState } from "react";
 import { addDays, prettyDate } from "../../shared/dates";
+import { bandsOf } from "../../shared/emaplan";
 import { bmi, bmiBand, ema, healthyRange, sma } from "../../shared/health";
 import type { Metric } from "../../shared/types";
 import { api, g } from "../api";
 import { useGame } from "../store";
 import { BarChart, LineChart, Spark, type Pt } from "../components/charts";
+import { EmaChip, EmaPlanner } from "../components/EmaPlanner";
 import { Editor } from "../components/Editor";
 import { ImportHistory } from "../components/ImportHistory";
 import { LogValue } from "../components/QuestRow";
@@ -93,10 +95,17 @@ export default function Body() {
           <div className="stat-tile">
             <span className="label">📉 30-day EMA</span>
             <span className="value">{ema30.length ? fmt(ema30[ema30.length - 1]) : "–"}</span>
+            {ema30.length > 0 && (
+              <span style={{ alignSelf: "flex-start" }}>
+                <EmaChip value={ema30[ema30.length - 1]} bands={bandsOf(s.ema_bands)} />
+              </span>
+            )}
             <span className="delta muted">3DMA {dma3.length ? fmt(dma3[dma3.length - 1]) : "–"} kcal</span>
           </div>
         </Panel>
       </div>
+
+      <EmaPlanner budget={calM?.target ?? null} />
 
       <div className="grid2">
         <Panel title="⚖️ Weight" right={<Seg<Range> options={[{ id: "30", label: "30d" }, { id: "90", label: "90d" }, { id: "365", label: "1y" }, { id: "1826", label: "5y" }, { id: "all", label: "All" }]} value={range} onChange={setRange} />}>
@@ -307,7 +316,7 @@ function YearByYear({ data, height }: { data: Pt[]; height: number }) {
 /** Calories and weight in a few plain lines: what's improving, what's creeping up, and how fast. */
 function Trends({ calories, weights, budget }: { calories: Pt[]; weights: Pt[]; budget: number | null }) {
   const { state } = useGame();
-  const { lines, take } = bodyTrends({ calories, weights, budget, today: state.today });
+  const { lines, take } = bodyTrends({ calories, weights, budget, today: state.today, bands: state.settings.ema_bands });
   return (
     <Panel title="📊 Trends · past week & month">
       <ul className="trend-list">

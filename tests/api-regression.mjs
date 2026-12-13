@@ -420,6 +420,31 @@ ok((await put({ title_font: "text" })).status === 200 && (await state()).setting
 ok((await put({ title_font: "fancy" })).status === 400 && (await put({ title_font: "pixel" })).status === 200, "…or stay pixel, nothing else");
 ok((await put({ font: "rounded", title_font: "text" })).status === 200 && (await state()).settings.font === "rounded", "font and titles save together");
 await put({ font: "classic", title_font: "pixel" });
+// 30-day EMA bands (Body → 🔮 planner → 🎨 Bands)
+const bandsNow = (await state()).settings.ema_bands;
+ok(bandsNow.length === 6 && bandsNow[0].name === "Good" && bandsNow[1].from === 2000 && bandsNow[5].from === 5001, "characters start with the 6 30EMA bands");
+const myBands = [
+  { from: 0, name: " Lean ", emoji: "🥗", color: "#3FAE5A" },
+  { from: 1800, name: "Okay", emoji: "🙂", color: "#f2c230" },
+  { from: 2500, name: "Heavy", emoji: "🍔", color: "#e0453a" },
+];
+ok((await put({ ema_bands: myBands })).status === 200, "your own EMA bands save");
+const savedBands = (await state()).settings.ema_bands;
+ok(savedBands.length === 3 && savedBands[0].name === "Lean" && savedBands[0].color === "#3fae5a", "…tidied (names trimmed, colours lower-case)");
+for (const [why, bad] of [
+  ["not a list", "Good"],
+  ["one band", [myBands[0]]],
+  ["first band not from 0", [{ ...myBands[0], from: 100 }, myBands[1]]],
+  ["out of order", [myBands[0], myBands[2], myBands[1]]],
+  ["bad colour", [myBands[0], { ...myBands[1], color: "yellow" }]],
+  ["empty name", [myBands[0], { ...myBands[1], name: "" }]],
+  ["half a kcal", [myBands[0], { ...myBands[1], from: 1800.5 }]],
+  ["11 bands", Array.from({ length: 11 }, (_, i) => ({ ...myBands[0], from: i * 100 }))],
+])
+  ok((await put({ ema_bands: bad })).status === 400, `EMA bands rejected: ${why}`);
+ok((await state()).settings.ema_bands.length === 3, "…and a rejected save changes nothing");
+await put({ ema_bands: bandsNow });
+ok((await state()).settings.ema_bands[3].name === "Very Unhealthy", "the 6 bands can be put back");
 ok((await put({ hat: "beanie", face: "glasses", scene: "beach" })).status === 200, "free hat/face/scene work");
 // (chests can drop locked items early, so pick ones this character hasn't won)
 const owned = (await state()).settings.hats;

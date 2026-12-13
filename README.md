@@ -90,7 +90,9 @@ If you ignore it, it's auto-billed at full price.
 - **Quick log:** tap ⚙ on Camp's Quick log to choose which trackers show there and in what order (or tick *Show in Camp's Quick log* on a tracker).
 - **Import history:** Body → a tracker → **import**, then choose an Excel file (.xlsx), a CSV, or paste two columns from a spreadsheet (date, value). It finds the date and value columns (e.g. DATE and MASS/KG), reads day/month dates the Singapore way, skips titles and notes, and shows a preview before anything is saved. Days you've already logged keep their value unless you choose the file's. Weight goals keep their starting weight.
 - **Body** shows weight over 30 days, 90 days, 1 year, 5 years or all of it, plus a **year-by-year** table (weigh-ins, average, lightest, heaviest, average BMI).
-- **📊 Trends** (below the calories chart): the 30-day calorie EMA against your budget, the last 3 days against that average, and how your weight moved over the past week and month (smoothed over nearby weigh-ins), each called *steady*, *minor* or *sharp*, with a one-line takeaway. Steady: under 0.3 kg a week / 0.5 kg a month; sharp: 0.7 kg a week / 2 kg a month or more.
+- **30EMA bands:** the 30-day calorie EMA gets a label like BMI does: 🟢 **Good** (below 2,000), 🟡 **Moderate** (2,000–2,300), 🟠 **Unhealthy** (2,301–3,000), 🔴 **Very Unhealthy** (3,001–4,000), 🟣 **Hazardous** (4,001–5,000), 🟤 **Emergency** (5,001 and up), judged on the whole number shown. Names, emoji, colours and ranges are yours to change (2–10 bands) under 🎨 Bands on the planner; ↺ restores the six.
+- **🔮 30-day EMA planner** (Body, under the top tiles): type how much more you might eat today → today's new total, the EMA it gives (and its band), and the most you can still eat while staying in your band. Then pick *N days at X kcal a day* to see the EMA day by day and when it changes band. Each extra kcal today moves the EMA by 2⁄31 ≈ 0.065 kcal (+2,000 kcal ≈ +129). It works on the day you're logging (yesterday during grace hours, if you switched to it) and assumes you log every day.
+- **📊 Trends** (below the calories chart): the 30-day calorie EMA with its band, how far the next band is, and against your budget, the last 3 days against that average, and how your weight moved over the past week and month (smoothed over nearby weigh-ins), each called *steady*, *minor* or *sharp*, with a one-line takeaway. Steady: under 0.3 kg a week / 0.5 kg a month; sharp: 0.7 kg a week / 2 kg a month or more.
 
 **🔔 Phone reminders** (Settings → Phone reminders): real notifications even when the app is closed.
 
@@ -493,7 +495,8 @@ Local data lives in `.wrangler/state` (git-ignored). Delete it and re-run `npm r
 │   ├── components/Highway.tsx  🛣️ launcher, Camp strip, site editor
 │   ├── export.ts          Excel / CSV export (built in the browser)
 │   ├── importer.ts        tracker history import: .xlsx / CSV / pasted cells → dates + values
-│   ├── insights.ts        Body trends: calorie EMA / 3-day average, weight steady / minor / sharp
+│   ├── insights.ts        Body trends: calorie EMA (+ band) / 3-day average, weight steady / minor / sharp
+│   ├── components/EmaPlanner.tsx + emaplan.css  🔮 30-day EMA planner, band chips and the band editor (maths: shared/emaplan.ts)
 │   ├── components/Big3.tsx, Reminders.tsx, ImportHistory.tsx
 │   ├── look.ts            applies the seasonal look (colour tokens, wallpaper, light/dark incl. schedule, app font, status bar); LookPicker.tsx, FontPicker.tsx = Settings
 │   ├── fonts.css + fonts/ the choosable fonts (@font-face, sized to match Classic) and their OFL licences
