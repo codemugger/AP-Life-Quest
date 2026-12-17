@@ -11,7 +11,7 @@
 
 :root {
   --font: "Quest", ui-rounded, system-ui, sans-serif;
-  --font-px: "Press Start 2P", "Quest", monospace;
+  --font-px: "Press Start 2P", "Quest CJK Title", "Quest", monospace;
 
   --bg: #fbf1de;
   --bg-dot: #efdcbc;
@@ -808,7 +808,7 @@ pre.code { font-size: 12px; background: var(--panel-2); padding: 10px; overflow-
 /* =====================  v2: scenes, wardrobe, characters, pictures  ===================== */
 
 /* --- camp scenes --- */
-.stage .wardrobe-btn { position: absolute; right: 8px; bottom: 8px; z-index: 2; }
+.stage .stage-btns { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; gap: 6px; }
 .stage.mini { --stage-h: 150px; margin: 0 auto 6px; max-width: 320px; }
 .stage.swatch { --stage-h: 56px; width: 100%; margin: 0; }
 

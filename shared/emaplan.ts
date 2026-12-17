@@ -1,6 +1,7 @@
 // 30-day calorie EMA: your own bands (Good … Emergency) and the "what if" planner on the Body page.
 // The EMA steps once per logged day: EMA = α × day's total + (1 − α) × previous EMA, α = 2 / (period + 1).
 import { ema } from "./health";
+import { t } from "./i18n";
 
 export interface EmaBand {
   /** First whole kcal of this band (the first band starts at 0). */
@@ -26,17 +27,17 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Why a list of bands can't be saved, or null when it's fine. */
 export function bandsProblem(x: unknown): string | null {
-  if (!Array.isArray(x) || x.length < 2) return "Have at least 2 bands";
-  if (x.length > MAX_BANDS) return `At most ${MAX_BANDS} bands`;
+  if (!Array.isArray(x) || x.length < 2) return t("Have at least 2 bands");
+  if (x.length > MAX_BANDS) return t("At most {n} bands", { n: MAX_BANDS });
   for (let i = 0; i < x.length; i++) {
     const b = x[i] as Partial<EmaBand> | null;
-    if (!b || typeof b !== "object") return "Each band needs a name, a start and a colour";
-    if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 24) return "Each band needs a name (up to 24 letters)";
-    if (typeof b.emoji !== "string" || [...b.emoji].length > 8) return "Use one emoji per band";
-    if (typeof b.color !== "string" || !HEX.test(b.color)) return "Colours look like #3fae5a";
-    if (!Number.isInteger(b.from) || (b.from as number) < 0 || (b.from as number) > 20000) return "Starts are whole kcal from 0 to 20,000";
-    if (i === 0 && b.from !== 0) return "The first band starts at 0";
-    if (i > 0 && (b.from as number) <= (x[i - 1] as EmaBand).from) return "Each band must start higher than the one before";
+    if (!b || typeof b !== "object") return t("Each band needs a name, a start and a colour");
+    if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 24) return t("Each band needs a name (up to 24 letters)");
+    if (typeof b.emoji !== "string" || [...b.emoji].length > 8) return t("Use one emoji per band");
+    if (typeof b.color !== "string" || !HEX.test(b.color)) return t("Colours look like #3fae5a");
+    if (!Number.isInteger(b.from) || (b.from as number) < 0 || (b.from as number) > 20000) return t("Starts are whole kcal from 0 to 20,000");
+    if (i === 0 && b.from !== 0) return t("The first band starts at 0");
+    if (i > 0 && (b.from as number) <= (x[i - 1] as EmaBand).from) return t("Each band must start higher than the one before");
   }
   return null;
 }
@@ -64,12 +65,13 @@ export function bandOf(value: number, bands: EmaBand[]) {
   return { band: bands[i], index: i, upto: bandUpto(bands, i) };
 }
 
-/** "below 2,000", "2,000–2,300", "5,001 and up" */
-export function bandRange(bands: EmaBand[], i: number, fmt: (n: number) => string = String) {
+/** "below 2,000", "2,000–2,300", "5,001 and up"; with a unit: "5,001 kcal and up". */
+export function bandRange(bands: EmaBand[], i: number, fmt: (n: number) => string = String, unit = "") {
   const upto = bandUpto(bands, i);
-  if (i === 0 && upto !== null) return `below ${fmt(upto + 1)}`;
-  if (upto === null) return `${fmt(bands[i].from)} and up`;
-  return `${fmt(bands[i].from)}–${fmt(upto)}`;
+  const u = unit ? ` ${unit}` : "";
+  if (i === 0 && upto !== null) return t("below {n}", { n: fmt(upto + 1) + u });
+  if (upto === null) return t("{n} and up", { n: fmt(bands[i].from) + u });
+  return `${fmt(bands[i].from)}–${fmt(upto)}${u}`;
 }
 
 export const alphaOf = (period: number) => 2 / (period + 1);

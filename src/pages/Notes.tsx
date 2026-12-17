@@ -1,11 +1,12 @@
 // Notebook: binder tabs (OneNote-style), a Keep-style board of cards (pinned first), labels,
 // reminders, archive and trash, and the journal (dated entries that feed your journal quest).
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { prettyDate } from "../../shared/dates";
+import { dateText, prettyDate } from "../../shared/dates";
 import { NOTE_COLORS, NOTEBOOK_COLORS, type PMNode } from "../../shared/notedoc";
 import type { Note, NoteCard, Notebook, NoteLabel } from "../../shared/types";
 import { useFx } from "../fx";
-import { journalStreak, notesApi, parseDoc, parseExtras, parseIds, reminderDue, reminderLabel, type NotesData } from "../notes";
+import { st, t, tp } from "../i18n";
+import { colorName, journalStreak, notesApi, parseDoc, parseExtras, parseIds, reminderDue, reminderLabel, type NotesData } from "../notes";
 import { useGame } from "../store";
 import { MediaImg } from "../components/Media";
 import { NoteView } from "../components/NoteView";
@@ -68,13 +69,13 @@ export default function Notes({ sub }: { sub?: string }) {
   useEffect(() => {
     const term = q.trim();
     if (!term) return setHits(null);
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       notesApi
         .search(term)
         .then((r) => setHits(new Map(r.map((x) => [x.id, x.snippet]))))
         .catch((e) => fx.error((e as Error).message));
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [q, fx]);
 
   const notebooks = data?.notebooks ?? [];
@@ -112,7 +113,7 @@ export default function Notes({ sub }: { sub?: string }) {
   const todaysEntry = useCallback(
     (book?: Notebook | null) => {
       const j = book ?? notebooks.find((n) => n.kind === "journal");
-      if (!j || !data) return fx.error("Make a journal notebook first (＋ next to the tabs)");
+      if (!j || !data) return fx.error(t("Make a journal notebook first (＋ next to the tabs)"));
       const existing = data.notes.find((n) => n.notebook_id === j.id && n.journal_date === state.today && !n.trashed_at);
       if (existing) void openNote(existing.id);
       else setOpen({ note: null, init: { notebook_id: j.id, journal_date: state.today } });
@@ -158,16 +159,16 @@ export default function Notes({ sub }: { sub?: string }) {
     return (
       <Panel>
         <Empty emoji="📡">
-          Couldn't open the notebook: {err}
+          {t("Couldn't open the notebook: {error}", { error: err })}
           <div>
             <button className="btn sm" onClick={() => void load()}>
-              Try again
+              {t("Try again")}
             </button>
           </div>
         </Empty>
       </Panel>
     );
-  if (!data) return <div className="empty">Opening your notebook…</div>;
+  if (!data) return <div className="empty">{t("Opening your notebook…")}</div>;
 
   const all = data.notes;
   let list: NoteCard[];
@@ -193,7 +194,7 @@ export default function Notes({ sub }: { sub?: string }) {
       onOpen={() => void openNote(n.id)}
       onPin={() => void cardAction(n, `notes/${n.id}`, { pinned: n.pinned ? 0 : 1 }, "PUT")}
       onRestore={() => void cardAction(n, `notes/${n.id}/restore`)}
-      onDelete={() => confirm("Delete this note forever?") && void cardAction(n, `notes/${n.id}`, {}, "DELETE")}
+      onDelete={() => confirm(t("Delete this note forever?")) && void cardAction(n, `notes/${n.id}`, {}, "DELETE")}
       onDone={() => void cardAction(n, `notes/${n.id}/remind-done`)}
     />
   );
@@ -201,16 +202,16 @@ export default function Notes({ sub }: { sub?: string }) {
   return (
     <>
       <div className="page-head">
-        <h1>📒 Notebook <HelpLink to="notebook" /></h1>
+        <h1>{t("📒 Notebook")} <HelpLink to="notebook" /></h1>
         <div className="row note-search">
-          <input className="input" type="search" placeholder="🔍 Search notes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search notes" />
+          <input className="input" type="search" placeholder={t("🔍 Search notes…")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("Search notes")} />
         </div>
       </div>
 
       {/* binder tabs */}
-      <div className="binder-tabs" role="tablist" aria-label="Notebooks">
+      <div className="binder-tabs" role="tablist" aria-label={t("Notebooks")}>
         <button role="tab" aria-selected={view.nb === "all" && !special} className={`binder-tab nb-violet ${view.nb === "all" && !special ? "on" : ""}`} onClick={() => (setView({ nb: "all", label: view.label }), setSpecial(null))}>
-          📚 All
+          {t("📚 All")}
         </button>
         {notebooks.map((n) => (
           <button
@@ -219,14 +220,14 @@ export default function Notes({ sub }: { sub?: string }) {
             aria-selected={view.nb === n.id && !special}
             className={`binder-tab nb-${n.color} ${view.nb === n.id && !special ? "on" : ""}`}
             onClick={() => (view.nb === n.id && !special ? setNbEdit(n) : (setView({ nb: n.id, label: view.label }), setSpecial(null)))}
-            title={view.nb === n.id ? "Tap again to edit this notebook" : n.name}
+            title={view.nb === n.id ? t("Tap again to edit this notebook") : st(n.name)}
           >
-            {n.emoji} {n.name}
+            {n.emoji} {st(n.name)}
             {!!counts.get(n.id) && <span className="tab-count">{counts.get(n.id)}</span>}
             {view.nb === n.id && !special && <span className="tab-edit">✎</span>}
           </button>
         ))}
-        <button className="binder-tab add" onClick={() => setNbEdit("new")} aria-label="New notebook" title="New notebook">
+        <button className="binder-tab add" onClick={() => setNbEdit("new")} aria-label={t("New notebook")} title={t("New notebook")}>
           ＋
         </button>
       </div>
@@ -234,22 +235,22 @@ export default function Notes({ sub }: { sub?: string }) {
       {/* filters */}
       <div className="note-filters">
         <button className={`chip-btn ${special === "reminders" ? "on" : ""}`} onClick={() => setSpecial(special === "reminders" ? null : "reminders")}>
-          ⏰ Reminders{dueCount ? <span className="badge-inline">{dueCount}</span> : null}
+          {t("⏰ Reminders")}{dueCount ? <span className="badge-inline">{dueCount}</span> : null}
         </button>
         {data.labels.map((l) => (
           <button key={l.id} className={`chip-btn nc-${l.color ?? "none"} ${view.label === l.id && !special ? "on" : ""}`} onClick={() => (setView({ ...view, label: view.label === l.id ? null : l.id }), setSpecial(null))}>
             🏷 {l.name}
           </button>
         ))}
-        <button className="chip-btn" onClick={() => setLabelsEdit(true)} title="Edit labels">
-          ✎ Labels
+        <button className="chip-btn" onClick={() => setLabelsEdit(true)} title={t("Edit labels")}>
+          {t("✎ Labels")}
         </button>
         <span className="grow" />
         <button className={`chip-btn ${special === "archive" ? "on" : ""}`} onClick={() => setSpecial(special === "archive" ? null : "archive")}>
-          🗄️ Archive
+          {t("🗄️ Archive")}
         </button>
         <button className={`chip-btn ${special === "trash" ? "on" : ""}`} onClick={() => setSpecial(special === "trash" ? null : "trash")}>
-          🗑️ Trash
+          {t("🗑️ Trash")}
         </button>
       </div>
 
@@ -258,18 +259,18 @@ export default function Notes({ sub }: { sub?: string }) {
       {!special && !hits && !journalNb && (
         <div className="take-note panel tight">
           <button className="take-note-text" onClick={() => newNote()}>
-            Take a note…
+            {t("Take a note…")}
           </button>
-          <button className="btn xs" title="New checklist" aria-label="New checklist" onClick={() => newNote({ doc: CHECKLIST })}>
+          <button className="btn xs" title={t("New checklist")} aria-label={t("New checklist")} onClick={() => newNote({ doc: CHECKLIST })}>
             ☑
           </button>
-          <button className="btn xs" title="New sketch" aria-label="New sketch" onClick={() => newNote({}, "sketch")}>
+          <button className="btn xs" title={t("New sketch")} aria-label={t("New sketch")} onClick={() => newNote({}, "sketch")}>
             ✏️
           </button>
-          <button className="btn xs" title="New voice memo" aria-label="New voice memo" onClick={() => newNote({}, "voice")}>
+          <button className="btn xs" title={t("New voice memo")} aria-label={t("New voice memo")} onClick={() => newNote({}, "voice")}>
             🎙️
           </button>
-          <button className="btn xs" title="New photo note" aria-label="New photo note" onClick={() => photoIn.current?.click()}>
+          <button className="btn xs" title={t("New photo note")} aria-label={t("New photo note")} onClick={() => photoIn.current?.click()}>
             📷
           </button>
           <input
@@ -289,15 +290,15 @@ export default function Notes({ sub }: { sub?: string }) {
 
       {special === "trash" && (
         <div className="row between wrap" style={{ margin: "0 4px 10px" }}>
-          <span className="small ink2">Notes in the trash are deleted after {data.trash_days} days.</span>
+          <span className="small ink2">{tp(data.trash_days, "Notes in the trash are deleted after {n} day.", "Notes in the trash are deleted after {n} days.")}</span>
           {list.length > 0 && (
-            <button className="btn sm danger" onClick={() => confirm("Delete everything in the trash forever?") && void cardAction(list[0], "notes/empty-trash").then(() => load())}>
-              Empty trash
+            <button className="btn sm danger" onClick={() => confirm(t("Delete everything in the trash forever?")) && void cardAction(list[0], "notes/empty-trash").then(() => load())}>
+              {t("Empty trash")}
             </button>
           )}
         </div>
       )}
-      {hits && <p className="small ink2" style={{ margin: "0 4px 10px" }}>{list.length ? `${list.length} note(s) match “${q.trim()}”` : `Nothing matches “${q.trim()}”`}</p>}
+      {hits && <p className="small ink2" style={{ margin: "0 4px 10px" }}>{list.length ? tp(list.length, "{n} note matches “{q}”", "{n} notes match “{q}”", { q: q.trim() }) : t("Nothing matches “{q}”", { q: q.trim() })}</p>}
 
       {journalNb && !special && !hits ? (
         <JournalList list={list} render={tile} />
@@ -305,9 +306,9 @@ export default function Notes({ sub }: { sub?: string }) {
         <div className="note-board">{list.map(tile)}</div>
       ) : (
         <>
-          {list.some((n) => n.pinned) && <h2 className="board-label">📌 Pinned</h2>}
+          {list.some((n) => n.pinned) && <h2 className="board-label">{t("📌 Pinned")}</h2>}
           <div className="note-board">{list.filter((n) => n.pinned).map(tile)}</div>
-          {list.some((n) => n.pinned) && list.some((n) => !n.pinned) && <h2 className="board-label">Others</h2>}
+          {list.some((n) => n.pinned) && list.some((n) => !n.pinned) && <h2 className="board-label">{t("Others")}</h2>}
           <div className="note-board">{list.filter((n) => !n.pinned).map(tile)}</div>
         </>
       )}
@@ -315,21 +316,21 @@ export default function Notes({ sub }: { sub?: string }) {
         <Panel>
           <Empty emoji={special === "trash" ? "🗑️" : special === "archive" ? "🗄️" : special === "reminders" ? "⏰" : journalNb ? "📔" : "📝"}>
             {special === "trash"
-              ? "The trash is empty."
+              ? t("The trash is empty.")
               : special === "archive"
-                ? "Archived notes rest here, out of the way."
+                ? t("Archived notes rest here, out of the way.")
                 : special === "reminders"
-                  ? "Notes with a reminder show up here (⏰ in a note)."
+                  ? t("Notes with a reminder show up here (⏰ in a note).")
                   : journalNb
-                    ? "Your journal is waiting for its first entry. Every day you write counts toward your journal quest!"
-                    : "No notes here yet. Take a note: ideas, timetables, meeting minutes, lists…"}
+                    ? t("Your journal is waiting for its first entry. Every day you write counts toward your journal quest!")
+                    : t("No notes here yet. Take a note: ideas, timetables, meeting minutes, lists…")}
           </Empty>
         </Panel>
       )}
 
-      {loadingNote && <div className="overlay center"><div className="panel">Opening…</div></div>}
+      {loadingNote && <div className="overlay center"><div className="panel">{t("Opening…")}</div></div>}
       {open && (
-        <Suspense fallback={<div className="overlay"><div className="panel">Loading the editor…</div></div>}>
+        <Suspense fallback={<div className="overlay"><div className="panel">{t("Loading the editor…")}</div></div>}>
           <NoteEditor
             key={open.note?.id ?? "new"}
             data={data}
@@ -397,7 +398,7 @@ function NoteTile({
       onKeyDown={(e) => !trash && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())}
       tabIndex={trash ? undefined : 0}
       role={trash ? undefined : "button"}
-      aria-label={title || "Untitled note"}
+      aria-label={title || t("Untitled note")}
     >
       {n.cover && (
         <div className="nc-cover">
@@ -408,8 +409,8 @@ function NoteTile({
         <button
           className={`nc-pin ${n.pinned ? "on" : ""}`}
           onClick={(e) => (e.stopPropagation(), onPin())}
-          aria-label={n.pinned ? "Unpin" : "Pin"}
-          title={n.pinned ? "Unpin" : "Pin"}
+          aria-label={t(n.pinned ? "Unpin" : "Pin")}
+          title={t(n.pinned ? "Unpin" : "Pin")}
         >
           📌
         </button>
@@ -447,17 +448,17 @@ function NoteTile({
       {due && !trash && (
         <div className="row" style={{ marginTop: 6 }}>
           <button className="btn xs good" onClick={(e) => (e.stopPropagation(), onDone())}>
-            ✓ Done{n.remind_repeat ? " (next)" : ""}
+            {t(n.remind_repeat ? "✓ Done (next)" : "✓ Done")}
           </button>
         </div>
       )}
       {trash && (
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn xs good" onClick={onRestore}>
-            ↩ Restore
+            {t("↩ Restore")}
           </button>
           <button className="btn xs danger" onClick={onDelete}>
-            Delete forever
+            {t("Delete forever")}
           </button>
         </div>
       )}
@@ -480,12 +481,12 @@ function JournalHeader({ book, onWrite }: { book: Notebook; onWrite: () => void 
         </div>
         <div className="grow">
           <div className="px-font" style={{ fontSize: 11, lineHeight: 1.6 }}>
-            {book.name.toUpperCase()}
+            {st(book.name).toUpperCase()}
           </div>
           <div className="row wrap" style={{ gap: 4, marginTop: 4 }}>
-            <span className="chip warn">🔥 {j.streak}-day writing streak</span>
+            <span className="chip warn">{t("🔥 {n}-day writing streak", { n: j.streak })}</span>
             <span className={`chip ${done ? "good" : ""}`}>
-              ✍️ {j.todayWords}/{j.goal} words today {done ? "✓" : ""}
+              {t("✍️ {words}/{goal} words today", { words: j.todayWords, goal: j.goal })} {done ? "✓" : ""}
             </span>
             {j.quest && (
               <span className="chip ap">
@@ -495,7 +496,7 @@ function JournalHeader({ book, onWrite }: { book: Notebook; onWrite: () => void 
           </div>
         </div>
         <button className="btn primary" onClick={onWrite}>
-          ✍️ Today's entry
+          {t("✍️ Today's entry")}
         </button>
       </div>
     </Panel>
@@ -513,7 +514,7 @@ function JournalList({ list, render }: { list: NoteCard[]; render: (n: NoteCard)
     <>
       {[...months.entries()].map(([m, notes]) => (
         <section key={m}>
-          <h2 className="board-label">{new Date(`${m}-01T00:00:00`).toLocaleDateString("en-SG", { month: "long", year: "numeric" })}</h2>
+          <h2 className="board-label">{dateText(`${m}-01`, { month: "long", year: "numeric" })}</h2>
           <div className="note-board">{notes.map(render)}</div>
         </section>
       ))}
@@ -526,12 +527,14 @@ function JournalList({ list, render }: { list: NoteCard[]; render: (n: NoteCard)
 // ---------------------------------------------------------------------------
 function NotebookModal({ book, books, onClose, onChanged }: { book: Notebook | null; books: Notebook[]; onClose: () => void; onChanged: (select?: number | null) => Promise<void> }) {
   const fx = useFx();
-  const [name, setName] = useState(book?.name ?? "");
+  // a starter name shows (and saves) in the language you see
+  const [name, setName] = useState(book ? st(book.name) : "");
   const [emoji, setEmoji] = useState(book?.emoji ?? "📒");
   const [color, setColor] = useState(book?.color ?? "sky");
   const [kind, setKind] = useState<"notes" | "journal">(book?.kind ?? "notes");
   const [busy, setBusy] = useState(false);
-  /** fn may return the notebook to show afterwards (null = All) */
+  // fn may return the notebook to show afterwards (null = All). Kept a line comment: the i18n test reads
+  // accept="image/..." above as a block comment opening, and a closing one here would hide the text between.
   const run = async (fn: () => Promise<number | null | void>) => {
     setBusy(true);
     try {
@@ -555,7 +558,7 @@ function NotebookModal({ book, books, onClose, onChanged }: { book: Notebook | n
   };
   return (
     <Modal
-      title={book ? `✎ ${book.emoji} ${book.name}` : "＋ New notebook"}
+      title={book ? `✎ ${book.emoji} ${st(book.name)}` : t("＋ New notebook")}
       onClose={onClose}
       actions={
         <>
@@ -564,15 +567,15 @@ function NotebookModal({ book, books, onClose, onChanged }: { book: Notebook | n
               className="btn danger"
               disabled={busy}
               onClick={() =>
-                confirm(`Delete “${book.name}”? Its notes move to another notebook (nothing is lost).`) &&
+                confirm(t("Delete “{name}”? Its notes move to another notebook (nothing is lost).", { name: st(book.name) })) &&
                 void run(async () => {
                   const r = await notesApi.write<{ name: string }>(`notebooks/${book.id}`, {}, "DELETE");
-                  fx.toast(`Notes moved to ${r.data.name}`, "📦");
+                  fx.toast(t("Notes moved to {name}", { name: st(r.data.name) }), "📦");
                   return null;
                 })
               }
             >
-              Delete
+              {t("Delete")}
             </button>
           )}
           <button
@@ -585,44 +588,44 @@ function NotebookModal({ book, books, onClose, onChanged }: { book: Notebook | n
               })
             }
           >
-            {book ? "Save" : "Create"}
+            {t(book ? "Save" : "Create")}
           </button>
         </>
       }
     >
-      <Field label="Name">
-        <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="e.g. CET timetable, Work, Ideas" />
+      <Field label={t("Name")}>
+        <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t("e.g. CET timetable, Work, Ideas")} />
       </Field>
-      <Field label="Icon">
+      <Field label={t("Icon")}>
         <EmojiInput value={emoji} onChange={setEmoji} />
       </Field>
-      <Field label="Tab colour">
+      <Field label={t("Tab colour")}>
         <div className="row wrap">
           {NOTEBOOK_COLORS.map((c) => (
-            <button key={c} type="button" className={`swatch-btn nb-${c} binder-swatch ${color === c ? "on" : ""}`} onClick={() => setColor(c)} aria-label={c} />
+            <button key={c} type="button" className={`swatch-btn nb-${c} binder-swatch ${color === c ? "on" : ""}`} onClick={() => setColor(c)} aria-label={colorName(c)} />
           ))}
         </div>
       </Field>
       {!book && (
-        <Field label="Kind" help="Journal entries are dated, and writing in them every day powers your journal quest and writing trophies.">
+        <Field label={t("Kind")} help={t("Journal entries are dated, and writing in them every day powers your journal quest and writing trophies.")}>
           <div className="row wrap">
             <label className="check">
-              <input type="radio" checked={kind === "notes"} onChange={() => setKind("notes")} /> 📒 Notes
+              <input type="radio" checked={kind === "notes"} onChange={() => setKind("notes")} /> {t("📒 Notes")}
             </label>
             <label className="check">
-              <input type="radio" checked={kind === "journal"} onChange={() => setKind("journal")} /> 📔 Journal
+              <input type="radio" checked={kind === "journal"} onChange={() => setKind("journal")} /> {t("📔 Journal")}
             </label>
           </div>
         </Field>
       )}
       {book && books.length > 1 && (
-        <Field label="Position">
+        <Field label={t("Position")}>
           <div className="row">
             <button className="btn sm" disabled={busy || idx <= 0} onClick={() => swap(-1)}>
-              ◀ Move left
+              {t("◀ Move left")}
             </button>
             <button className="btn sm" disabled={busy || idx >= books.length - 1} onClick={() => swap(1)}>
-              Move right ▶
+              {t("Move right ▶")}
             </button>
           </div>
         </Field>
@@ -643,7 +646,7 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: NoteLabel[]; onCl
     }
   };
   return (
-    <Modal title="🏷 Labels" onClose={onClose}>
+    <Modal title={t("🏷 Labels")} onClose={onClose}>
       <form
         className="row"
         onSubmit={(e) => {
@@ -651,9 +654,9 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: NoteLabel[]; onCl
           if (name.trim()) void call("note-labels", { name: name.trim() }).then(() => setName(""));
         }}
       >
-        <input className="input" placeholder="New label (e.g. Work, CET, Ideas)" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
+        <input className="input" placeholder={t("New label (e.g. Work, CET, Ideas)")} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
         <button className="btn good sm" type="submit" disabled={!name.trim()}>
-          Add
+          {t("Add")}
         </button>
       </form>
       <div className="list" style={{ marginTop: 8 }}>
@@ -663,23 +666,23 @@ function LabelsModal({ labels, onClose, onChanged }: { labels: NoteLabel[]; onCl
               className="input grow"
               defaultValue={l.name}
               maxLength={30}
-              aria-label="Label name"
+              aria-label={t("Label name")}
               onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== l.name && void call(`note-labels/${l.id}`, { name: e.target.value.trim() }, "PUT")}
             />
-            <select className="input" style={{ width: 110 }} value={l.color ?? ""} onChange={(e) => void call(`note-labels/${l.id}`, { color: e.target.value || null }, "PUT")} aria-label="Label colour">
-              <option value="">No colour</option>
+            <select className="input" style={{ width: 110 }} value={l.color ?? ""} onChange={(e) => void call(`note-labels/${l.id}`, { color: e.target.value || null }, "PUT")} aria-label={t("Label colour")}>
+              <option value="">{t("No colour")}</option>
               {NOTE_COLORS.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {colorName(c)}
                 </option>
               ))}
             </select>
-            <button className="btn xs danger" onClick={() => confirm(`Delete the label “${l.name}”? Notes keep their content.`) && void call(`note-labels/${l.id}`, {}, "DELETE")} aria-label={`Delete ${l.name}`}>
+            <button className="btn xs danger" onClick={() => confirm(t("Delete the label “{name}”? Notes keep their content.", { name: l.name })) && void call(`note-labels/${l.id}`, {}, "DELETE")} aria-label={t("Delete {name}", { name: l.name })}>
               ✕
             </button>
           </div>
         ))}
-        {!labels.length && <Empty emoji="🏷">Labels work across notebooks, like tags.</Empty>}
+        {!labels.length && <Empty emoji="🏷">{t("Labels work across notebooks, like tags.")}</Empty>}
       </div>
     </Modal>
   );

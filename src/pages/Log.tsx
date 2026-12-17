@@ -1,11 +1,22 @@
 // Adventure log: every AP/XP/HP change this season, with undo (void) and manual adjustments.
 import { useState } from "react";
 import { prettyDate } from "../../shared/dates";
+import { N, t } from "../i18n";
 import { useGame } from "../store";
 import { Field, HelpLink, Modal, Panel, Seg } from "../components/ui";
 import { fmt } from "../util";
 
 type Filter = "all" | "earn" | "spend" | "penalty";
+/** Kinds of log entries the server writes, as shown under each line. */
+const KINDS: Record<string, string> = {
+  earn: N("earn"),
+  spend: N("spend"),
+  penalty: N("penalty"),
+  bonus: N("bonus"),
+  loot: N("loot"),
+  faint: N("faint"),
+  adjust: N("adjust"),
+};
 
 export default function Log() {
   const { state, act } = useGame();
@@ -24,24 +35,24 @@ export default function Log() {
   return (
     <>
       <div className="page-head">
-        <h1>📜 Adventure log <HelpLink to="log" /></h1>
+        <h1>{t("📜 Adventure log")} <HelpLink to="log" /></h1>
         <button className="btn primary" onClick={() => setAdj(true)}>
-          ± Adjust
+          {t("± Adjust")}
         </button>
       </div>
       <Panel>
         <div className="row between wrap" style={{ marginBottom: 8 }}>
           <Seg<Filter>
             options={[
-              { id: "all", label: "All" },
-              { id: "earn", label: "Earned" },
-              { id: "spend", label: "Spent" },
-              { id: "penalty", label: "Ouch" },
+              { id: "all", label: t("All") },
+              { id: "earn", label: t("Earned") },
+              { id: "spend", label: t("Spent") },
+              { id: "penalty", label: t("Ouch") },
             ]}
             value={filter}
             onChange={setFilter}
           />
-          <span className="small muted">latest {state.ledger.length} entries</span>
+          <span className="small muted">{t("latest {n} entries", { n: state.ledger.length })}</span>
         </div>
         <div className="list">
           {rows.map((l) => {
@@ -58,8 +69,8 @@ export default function Log() {
                   <div className="grow">
                     <div>{l.description}</div>
                     <div className="tiny muted">
-                      {l.kind}
-                      {l.crit ? " · critical" : ""}
+                      {KINDS[l.kind] ? t(KINDS[l.kind]) : l.kind}
+                      {l.crit ? ` · ${t("critical")}` : ""}
                     </div>
                   </div>
                   <div className="num small" style={{ textAlign: "right", minWidth: 70 }}>
@@ -70,9 +81,9 @@ export default function Log() {
                   {!l.voided && (
                     <button
                       className="btn xs"
-                      aria-label="Void entry"
-                      title="Void (undo) this entry"
-                      onClick={() => confirm(`Void “${l.description}”? Its AP/XP/HP will be reversed.`) && act(`ledger/${l.id}/void`).catch(() => {})}
+                      aria-label={t("Void entry")}
+                      title={t("Void (undo) this entry")}
+                      onClick={() => confirm(t("Void “{entry}”? Its AP/XP/HP will be reversed.", { entry: l.description ?? "" })) && act(`ledger/${l.id}/void`).catch(() => {})}
                     >
                       ↩
                     </button>
@@ -96,12 +107,12 @@ function Adjust({ onClose }: { onClose: () => void }) {
   const [desc, setDesc] = useState("");
   return (
     <Modal
-      title="± Manual adjustment"
+      title={t("± Manual adjustment")}
       onClose={onClose}
       actions={
         <>
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             className="btn good"
@@ -111,14 +122,14 @@ function Adjust({ onClose }: { onClose: () => void }) {
                 .catch(() => {})
             }
           >
-            Apply
+            {t("Apply")}
           </button>
         </>
       }
     >
-      <p className="small ink2">For one-off rewards (a coaching gig, a rebate, a big win) or corrections. Use negative numbers to deduct.</p>
-      <Field label="Reason">
-        <input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. G-Scheme rebate: coaching at CFS" />
+      <p className="small ink2">{t("For one-off rewards (a coaching gig, a rebate, a big win) or corrections. Use negative numbers to deduct.")}</p>
+      <Field label={t("Reason")}>
+        <input className="input" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={t("e.g. G-Scheme rebate: coaching at CFS")} />
       </Field>
       <div className="row">
         <Field label="AP">

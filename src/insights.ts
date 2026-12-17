@@ -3,6 +3,7 @@
 import { addDays, daysBetween } from "../shared/dates";
 import { bandOf, bandsOf, type EmaBand } from "../shared/emaplan";
 import { ema, sma } from "../shared/health";
+import { N, st, t } from "./i18n";
 
 export interface Pt {
   date: string;
@@ -40,11 +41,11 @@ function around(ws: Pt[], date: string, near: number, far: number) {
 }
 
 const WORDS: Record<Move, string> = {
-  steady: "holding steady",
-  "minor-loss": "a minor loss",
-  "sharp-loss": "a sharp drop",
-  "minor-gain": "a minor gain",
-  "sharp-gain": "a sharp gain",
+  steady: N("holding steady"),
+  "minor-loss": N("a minor loss"),
+  "sharp-loss": N("a sharp drop"),
+  "minor-gain": N("a minor gain"),
+  "sharp-gain": N("a sharp gain"),
 };
 const TONE: Record<Move, Tone> = { steady: "neutral", "minor-loss": "good", "sharp-loss": "good", "minor-gain": "warn", "sharp-gain": "bad" };
 
@@ -65,7 +66,7 @@ export function bodyTrends({ calories, weights, budget, today, bands }: { calori
   const lastCal = calories[calories.length - 1];
   let overBudget = false;
   let runningHigh = false;
-  if (!lastCal || daysBetween(lastCal.date, today) > 7) lines.push({ icon: "🍱", text: "No calories logged in the past week.", tone: "neutral" });
+  if (!lastCal || daysBetween(lastCal.date, today) > 7) lines.push({ icon: "🍱", text: t("No calories logged in the past week."), tone: "neutral" });
   else {
     const vals = calories.map((c) => c.value);
     const e = ema(vals, 30).at(-1)!;
@@ -74,53 +75,76 @@ export function bodyTrends({ calories, weights, budget, today, bands }: { calori
     const bs = bandsOf(bands);
     const { band, index } = bandOf(e, bs);
     const next = bs[index + 1];
-    const named = `${band.emoji} ${band.name}`.trim();
-    const gap = next ? `, ${kcal(next.from - Math.round(e))} below ${`${next.emoji} ${next.name}`.trim()}` : "";
+    const v = {
+      ema: kcal(e),
+      band: `${band.emoji} ${st(band.name)}`.trim(),
+      gap: next ? kcal(next.from - Math.round(e)) : "",
+      next: next ? `${next.emoji} ${st(next.name)}`.trim() : "",
+    };
     const tone: Tone = index === 0 ? "good" : index === 1 ? "warn" : "bad";
     if (budget) {
       const diff = e - budget;
       overBudget = diff > 0;
-      const vsBudget = diff <= 0 ? `${kcal(-diff)} under your ${kcal(budget)} budget` : `${kcal(diff)} over your ${kcal(budget)} budget`;
-      lines.push({ icon: diff <= 0 ? "📉" : "📈", text: `30-day EMA ${kcal(e)}: ${named}${gap}; ${vsBudget}.`, tone });
-    } else lines.push({ icon: "📉", text: `30-day EMA ${kcal(e)}: ${named}${gap}.`, tone });
+      const b = { ...v, diff: kcal(Math.abs(diff)), budget: kcal(budget) };
+      const text = next
+        ? diff <= 0
+          ? t("30-day EMA {ema}: {band}, {gap} below {next}; {diff} under your {budget} budget.", b)
+          : t("30-day EMA {ema}: {band}, {gap} below {next}; {diff} over your {budget} budget.", b)
+        : diff <= 0
+          ? t("30-day EMA {ema}: {band}; {diff} under your {budget} budget.", b)
+          : t("30-day EMA {ema}: {band}; {diff} over your {budget} budget.", b);
+      lines.push({ icon: diff <= 0 ? "📉" : "📈", text, tone });
+    } else lines.push({ icon: "📉", text: next ? t("30-day EMA {ema}: {band}, {gap} below {next}.", v) : t("30-day EMA {ema}: {band}.", v), tone });
     const pct = Math.round(((d3 - e) / e) * 100);
     runningHigh = pct >= 5;
     lines.push(
       Math.abs(pct) < 5
-        ? { icon: "〰️", text: `Last 3 days ${kcal(d3)}, in line with your average.`, tone: "neutral" }
+        ? { icon: "〰️", text: t("Last 3 days {kcal}, in line with your average.", { kcal: kcal(d3) }), tone: "neutral" }
         : pct > 0
-          ? { icon: "⬆️", text: `Last 3 days ${kcal(d3)}, ${pct}% above your average.`, tone: pct >= 15 ? "bad" : "warn" }
-          : { icon: "⬇️", text: `Last 3 days ${kcal(d3)}, ${-pct}% below your average.`, tone: "good" },
+          ? { icon: "⬆️", text: t("Last 3 days {kcal}, {pct}% above your average.", { kcal: kcal(d3), pct }), tone: pct >= 15 ? "bad" : "warn" }
+          : { icon: "⬇️", text: t("Last 3 days {kcal}, {pct}% below your average.", { kcal: kcal(d3), pct: -pct }), tone: "good" },
     );
   }
   // ---- weight ----
   const lastW = weights[weights.length - 1];
   const week = weightMove(weights, 7);
   const month = weightMove(weights, 30);
-  if (!lastW || daysBetween(lastW.date, today) > 7) lines.push({ icon: "⚖️", text: "No weigh-in in the past week, so no weight trend yet.", tone: "neutral" });
+  if (!lastW || daysBetween(lastW.date, today) > 7) lines.push({ icon: "⚖️", text: t("No weigh-in in the past week, so no weight trend yet."), tone: "neutral" });
   else
-    for (const [label, m] of [
-      ["Past week", week],
-      ["Past month", month],
+    for (const [span, m] of [
+      ["week", week],
+      ["month", month],
     ] as const) {
+      const isWeek = span === "week";
       if (!m) {
-        lines.push({ icon: "⚖️", text: `${label}: not enough weigh-ins to compare yet.`, tone: "neutral" });
+        lines.push({
+          icon: "⚖️",
+          text: t(isWeek ? "Past week: not enough weigh-ins to compare yet." : "Past month: not enough weigh-ins to compare yet."),
+          tone: "neutral",
+        });
         continue;
       }
       const sign = m.delta > 0 ? "+" : m.delta < 0 ? "−" : "±";
-      const fast = label === "Past week" && m.delta <= -1 ? " (over 1 kg a week is fast: eat enough)" : "";
-      lines.push({ icon: "⚖️", text: `${label}: ${sign}${kg(Math.abs(m.delta))} (${kg(m.from)} → ${kg(m.to)}), ${WORDS[m.move]}${fast}.`, tone: fast ? "warn" : TONE[m.move] });
+      const fast = isWeek && m.delta <= -1;
+      const w = { change: `${sign}${kg(Math.abs(m.delta))}`, from: kg(m.from), to: kg(m.to), move: t(WORDS[m.move]) };
+      const text = !isWeek
+        ? t("Past month: {change} ({from} → {to}), {move}.", w)
+        : fast
+          ? t("Past week: {change} ({from} → {to}), {move} (over 1 kg a week is fast: eat enough).", w)
+          : t("Past week: {change} ({from} → {to}), {move}.", w);
+      lines.push({ icon: "⚖️", text, tone: fast ? "warn" : TONE[m.move] });
     }
   // ---- one-line takeaway ----
   const moves = [week, month].filter((m) => m && lastW && daysBetween(lastW.date, today) <= 7).map((m) => m!.move);
   const losing = moves.some((m) => m.endsWith("loss")) && !moves.some((m) => m.endsWith("gain"));
   let take: Line | null = null;
-  if (moves.includes("sharp-gain")) take = { icon: "🚨", text: "Weight is climbing fast: tighten calories this week.", tone: "bad" };
-  else if (moves.includes("minor-gain") && (overBudget || runningHigh)) take = { icon: "⚠️", text: "A small creep up, and calories are running high: worth reining in.", tone: "warn" };
-  else if (moves.includes("minor-gain")) take = { icon: "👀", text: "A small creep up: keep an eye on it.", tone: "warn" };
-  else if (losing && !overBudget) take = { icon: "🌟", text: "Improving: weight is trending down. Keep going!", tone: "good" };
-  else if (losing) take = { icon: "👍", text: "Weight is trending down, though calories are over budget.", tone: "good" };
-  else if (moves.length && !overBudget && !runningHigh && lastCal) take = { icon: "✅", text: "Holding steady with calories in check.", tone: "good" };
-  else if (runningHigh) take = { icon: "⚠️", text: "The last few days ran high: a lighter day or two keeps the average on track.", tone: "warn" };
+  if (moves.includes("sharp-gain")) take = { icon: "🚨", text: t("Weight is climbing fast: tighten calories this week."), tone: "bad" };
+  else if (moves.includes("minor-gain") && (overBudget || runningHigh))
+    take = { icon: "⚠️", text: t("A small creep up, and calories are running high: worth reining in."), tone: "warn" };
+  else if (moves.includes("minor-gain")) take = { icon: "👀", text: t("A small creep up: keep an eye on it."), tone: "warn" };
+  else if (losing && !overBudget) take = { icon: "🌟", text: t("Improving: weight is trending down. Keep going!"), tone: "good" };
+  else if (losing) take = { icon: "👍", text: t("Weight is trending down, though calories are over budget."), tone: "good" };
+  else if (moves.length && !overBudget && !runningHigh && lastCal) take = { icon: "✅", text: t("Holding steady with calories in check."), tone: "good" };
+  else if (runningHigh) take = { icon: "⚠️", text: t("The last few days ran high: a lighter day or two keeps the average on track."), tone: "warn" };
   return { lines, take };
 }

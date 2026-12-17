@@ -37,3 +37,7 @@
 .band-row .input { min-width: 0; padding: 6px 8px; }
 .band-row input[type="color"] { width: 40px; height: 36px; border: 0; padding: 0; background: none; cursor: pointer; }
 .band-row .band-range { grid-column: 1 / -1; margin-top: -4px; }
+
+/* Settings → language */
+.lang-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.lang-pick .btn { display: inline-flex; align-items: baseline; gap: 6px; }

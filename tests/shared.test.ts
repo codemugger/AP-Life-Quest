@@ -327,6 +327,9 @@ describe("notes", () => {
     expect(prev).not.toMatch(/"image"|"audio"/);
     expect(prev.length).toBeLessThan(JSON.stringify(doc).length / 3);
     expect(countWords("Dear diary, today was GREAT!")).toBe(5);
+    // Chinese has no spaces: each character is a word (字), mixed text counts both ways
+    expect(countWords("今天天气很好。")).toBe(6);
+    expect(countWords("我跑了5 km，don't stop")).toBe(7);
   });
 });
 

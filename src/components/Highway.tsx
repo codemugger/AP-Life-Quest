@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { HIGHWAY_MORE, HIGHWAY_SUGGESTIONS, highwayUrl, LOGO_SOURCES, type HighwayLink } from "../../shared/highway";
 import { api, ApiError, readCache, writeCache } from "../api";
 import { useFx } from "../fx";
+import { st, t, trServer } from "../i18n";
 import { prepareImage, type PicMode } from "../media";
 import { EmojiInput, Field, Modal, Panel } from "./ui";
 
@@ -81,7 +82,7 @@ function Tile({
   const body = (
     <>
       <SiteIcon l={l} size={small ? 34 : 44} />
-      <span className="hw-name">{l.name}</span>
+      <span className="hw-name">{st(l.name)}</span>
       {editing && <span className="hw-badge">✎</span>}
     </>
   );
@@ -92,7 +93,7 @@ function Tile({
       data-hw-id={l.id}
       onPointerDown={onGrab}
       onClick={onEdit}
-      aria-label={`Edit ${l.name} (or drag to move it)`}
+      aria-label={t("Edit {name} (or drag to move it)", { name: st(l.name) })}
     >
       {body}
     </button>
@@ -107,7 +108,7 @@ function Tile({
 export function HighwayButton() {
   const { open } = useHighway();
   return (
-    <button type="button" className="hw-hud-btn" onClick={() => open()} aria-label="Highway: your favourite sites" title="Highway">
+    <button type="button" className="hw-hud-btn" onClick={() => open()} aria-label={t("Highway: your favourite sites")} title={t("Highway")}>
       🛣️
     </button>
   );
@@ -120,9 +121,9 @@ export function HighwayStrip() {
   return (
     <Panel
       className="hw-strip-panel tight"
-      title={<>🛣️ Highway</>}
+      title={t("🛣️ Highway")}
       right={
-        <button className="btn xs" onClick={() => open(true)} aria-label="Edit your Highway">
+        <button className="btn xs" onClick={() => open(true)} aria-label={t("Edit your Highway")}>
           ✎
         </button>
       }
@@ -135,7 +136,7 @@ export function HighwayStrip() {
         </div>
       ) : (
         <button className="btn sm" onClick={() => open(true)}>
-          ＋ Add your favourite sites
+          {t("＋ Add your favourite sites")}
         </button>
       )}
     </Panel>
@@ -197,7 +198,7 @@ function Launcher({ startEdit, onClose }: { startEdit: boolean; onClose: () => v
         await api("highway/order", { method: "PUT", body: { ids } });
         await refresh();
       } catch (e) {
-        fx.error(e instanceof ApiError ? e.message : "Couldn't save the new order");
+        fx.error(e instanceof ApiError ? e.message : t("Couldn't save the new order"));
         setOrder(links ?? []);
       }
     };
@@ -213,16 +214,16 @@ function Launcher({ startEdit, onClose }: { startEdit: boolean; onClose: () => v
 
   return (
     <Modal
-      title={<>🛣️ Highway</>}
+      title={t("🛣️ Highway")}
       onClose={onClose}
       wide
       actions={
         <>
           <span className="tiny muted" style={{ marginRight: "auto" }}>
-            {editing ? "Drag to move · tap to change" : "Same in all your characters."}
+            {t(editing ? "Drag to move · tap to change" : "Same in all your characters.")}
           </span>
           <button className={`btn ${editing ? "good" : ""}`} onClick={() => setEditing(!editing)}>
-            {editing ? "✓ Done" : "✎ Edit"}
+            {t(editing ? "✓ Done" : "✎ Edit")}
           </button>
         </>
       }
@@ -243,21 +244,21 @@ function Launcher({ startEdit, onClose }: { startEdit: boolean; onClose: () => v
             <span className="hw-emoji" style={{ width: 44, height: 44, fontSize: 26 }}>
               ＋
             </span>
-            <span className="hw-name">Add</span>
+            <span className="hw-name">{t("Add")}</span>
           </button>
         )}
       </div>
       {ghost && (
         <div className="hw-tile hw-ghost" style={{ left: ghost.x - ghost.offX, top: ghost.y - ghost.offY, width: ghost.w }} aria-hidden="true">
           <SiteIcon l={ghost.l} size={44} />
-          <span className="hw-name">{ghost.l.name}</span>
+          <span className="hw-name">{st(ghost.l.name)}</span>
         </div>
       )}
       {!links?.length && !editing && (
         <p className="small ink2 center">
-          No sites yet.{" "}
+          {t("No sites yet.")}{" "}
           <button className="linkbtn" onClick={() => (setEditing(true), setEdit("new"))}>
-            Add one
+            {t("Add one")}
           </button>
         </p>
       )}
@@ -296,7 +297,7 @@ function SiteEditor({ link, all, onClose, onSaved }: { link: HighwayLink | null;
   };
   /** saves the fields; returns the site's id */
   const save = async (iconMode = mode) => {
-    if ("error" in check) throw new Error(check.error);
+    if ("error" in check) throw new Error(t(check.error));
     const b = { name, url: check.url, emoji, icon_mode: iconMode };
     if (id) {
       await api(`highway/${id}`, { method: "PUT", body: b });
@@ -319,7 +320,7 @@ function SiteEditor({ link, all, onClose, onSaved }: { link: HighwayLink | null;
       const pic = await prepareImage(f, picMode.current, 128);
       const siteId = await save("image");
       const res = await fetch(`/api/highway/${siteId}/icon`, { method: "POST", credentials: "same-origin", headers: { "content-type": pic.blob.type, "x-requested-with": "aplq" }, body: pic.blob });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Upload failed");
+      if (!res.ok) throw new Error(trServer((await res.json().catch(() => null))?.error) ?? t("Upload failed"));
       setMode("image");
       setHasIcon(true);
       setVersion((v) => v + 1);
@@ -338,7 +339,7 @@ function SiteEditor({ link, all, onClose, onSaved }: { link: HighwayLink | null;
       setMode("auto");
       setHasIcon(!!fresh?.has_icon);
       setVersion(fresh?.icon_v ?? version + 1);
-      fx.toast(fresh?.has_icon ? `Logo from ${LOGO_SOURCES[next]}` : "No logo found there: the emoji is shown instead", "🌐");
+      fx.toast(fresh?.has_icon ? t("Logo from {source}", { source: t(LOGO_SOURCES[next]) }) : t("No logo found there: the emoji is shown instead"), "🌐");
     });
   const move = (dir: -1 | 1) =>
     call(async () => {
@@ -351,61 +352,61 @@ function SiteEditor({ link, all, onClose, onSaved }: { link: HighwayLink | null;
       onClose();
     });
   const remove = () =>
-    confirm(`Remove ${link?.name ?? "this site"} from your Highway?`) &&
+    confirm(t("Remove {name} from your Highway?", { name: link ? st(link.name) : t("this site") })) &&
     call(async () => {
       await api(`highway/${id}`, { method: "DELETE" });
       await onSaved();
       onClose();
     });
 
-  const preview = { id: id ?? 0, name: name || "Site", emoji, icon_mode: mode, has_icon: hasIcon ? 1 : 0, icon_v: version };
+  const preview = { id: id ?? 0, name: name || t("Site"), emoji, icon_mode: mode, has_icon: hasIcon ? 1 : 0, icon_v: version };
   return (
     <Modal
-      title={link ? `✎ ${link.name}` : "＋ Add a site"}
+      title={link ? `✎ ${st(link.name)}` : t("＋ Add a site")}
       onClose={onClose}
       actions={
         <>
           {link && (
             <button className="btn danger sm" style={{ marginRight: "auto" }} disabled={busy} onClick={remove}>
-              Remove
+              {t("Remove")}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button className="btn good" disabled={busy || !name.trim() || "error" in check} onClick={done}>
-            {busy ? "Saving…" : "Save"}
+            {t(busy ? "Saving…" : "Save")}
           </button>
         </>
       }
     >
       {!link && ideas.length > 0 && (
         <div className="hw-ideas">
-          <span className="tiny muted">Quick add:</span>
+          <span className="tiny muted">{t("Quick add:")}</span>
           {ideas.map((s) => (
             <button key={s.url} type="button" className="chip-btn" onClick={() => (setName(s.name), setUrl(s.url), setEmoji(s.emoji), setMode("auto"))}>
-              {s.emoji} {s.name}
+              {s.emoji} {st(s.name)}
             </button>
           ))}
         </div>
       )}
       <div className="hw-preview">
         <SiteIcon l={preview} size={56} />
-        <b>{name || "Site name"}</b>
+        <b>{name || t("Site name")}</b>
       </div>
-      <Field label="Name">
-        <input className="input" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="e.g. Gmail" />
+      <Field label={t("Name")}>
+        <input className="input" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder={t("e.g. Gmail")} />
       </Field>
-      <Field label="Address" help={url && "error" in check ? check.error : "Opens in a new window when you tap it."}>
+      <Field label={t("Address")} help={url && "error" in check ? t(check.error) : t("Opens in a new window when you tap it.")}>
         <input className="input" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
       </Field>
-      <Field label="Icon">
+      <Field label={t("Icon")}>
         <div className="seg-ctl">
           {(
             [
-              ["auto", "🌐 Site logo"],
-              ["emoji", "😀 Emoji"],
-              ["image", "🖼️ My picture"],
+              ["auto", t("🌐 Site logo")],
+              ["emoji", t("😀 Emoji")],
+              ["image", t("🖼️ My picture")],
             ] as const
           ).map(([m, l]) => (
             <button key={m} type="button" className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
@@ -417,36 +418,40 @@ function SiteEditor({ link, all, onClose, onSaved }: { link: HighwayLink | null;
       {mode === "auto" && (
         <div className="row wrap" style={{ marginBottom: 10 }}>
           <span className="small ink2 grow">
-            The site's own logo, fetched once and kept in your app{hasIcon ? ` (from ${LOGO_SOURCES[src]})` : ""}. Wrong one? Try another. If none is found, the emoji
-            below is shown.
+            {t(
+              hasIcon
+                ? "The site's own logo, fetched once and kept in your app (from {source}). Wrong one? Try another. If none is found, the emoji below is shown."
+                : "The site's own logo, fetched once and kept in your app. Wrong one? Try another. If none is found, the emoji below is shown.",
+              { source: t(LOGO_SOURCES[src]) },
+            )}
           </span>
           <button type="button" className="btn sm" disabled={busy || "error" in check || !name.trim()} onClick={refreshLogo}>
-            {hasIcon && link?.icon_mode === "auto" ? "↻ Try another logo" : "↻ Get logo"}
+            {hasIcon && link?.icon_mode === "auto" ? t("↻ Try another logo") : t("↻ Get logo")}
           </button>
         </div>
       )}
       {mode === "image" && (
         <div className="row wrap" style={{ marginBottom: 10 }}>
           <button type="button" className="btn sm" disabled={busy || "error" in check || !name.trim()} onClick={() => ((picMode.current = "photo"), file.current?.click())}>
-            📷 Choose picture
+            {t("📷 Choose picture")}
           </button>
           <button type="button" className="btn sm violet" disabled={busy || "error" in check || !name.trim()} onClick={() => ((picMode.current = "pixel"), file.current?.click())}>
-            👾 As pixel art
+            {t("👾 As pixel art")}
           </button>
           <input ref={file} type="file" accept="image/*" className="hide" onChange={(e) => (upload(e.target.files?.[0]), (e.target.value = ""))} />
         </div>
       )}
-      <Field label={mode === "emoji" ? "Emoji" : "Emoji (shown if there's no picture)"}>
+      <Field label={mode === "emoji" ? t("Emoji") : t("Emoji (shown if there's no picture)")}>
         <EmojiInput value={emoji} onChange={setEmoji} />
       </Field>
       {link && all.length > 1 && (
-        <Field label="Position">
+        <Field label={t("Position")}>
           <div className="row">
             <button type="button" className="btn sm" disabled={busy || idx <= 0} onClick={() => move(-1)}>
-              ◀ Earlier
+              {t("◀ Earlier")}
             </button>
             <button type="button" className="btn sm" disabled={busy || idx >= all.length - 1} onClick={() => move(1)}>
-              Later ▶
+              {t("Later ▶")}
             </button>
           </div>
         </Field>

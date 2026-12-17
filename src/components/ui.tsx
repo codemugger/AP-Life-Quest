@@ -1,6 +1,7 @@
 // Reusable pixel UI pieces.
 import { useEffect, type ReactNode } from "react";
-import { WEEKDAY_SHORT } from "../../shared/dates";
+import { WEEKDAY_SHORT, weekdayShort } from "../../shared/dates";
+import { t } from "../i18n";
 import { EMOJI_SUGGEST } from "../util";
 
 export function Panel({
@@ -82,7 +83,7 @@ export function Modal({
       <div className={`panel modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true">
         <div className="modal-title">
           <span>{title}</span>
-          <button className="btn xs" onClick={onClose} aria-label="Close">
+          <button className="btn xs" onClick={onClose} aria-label={t("Close")}>
             ✕
           </button>
         </div>
@@ -104,10 +105,10 @@ export function Tabs<T extends string>({
 }) {
   return (
     <div className="tabs" role="tablist">
-      {tabs.map((t) => (
-        <button key={t.id} role="tab" aria-selected={value === t.id} className={value === t.id ? "on" : ""} onClick={() => onChange(t.id)}>
-          {t.label}
-          {!!t.badge && <span className="badge-dot">{t.badge}</span>}
+      {tabs.map((tab) => (
+        <button key={tab.id} role="tab" aria-selected={value === tab.id} className={value === tab.id ? "on" : ""} onClick={() => onChange(tab.id)}>
+          {tab.label}
+          {!!tab.badge && <span className="badge-dot">{tab.badge}</span>}
         </button>
       ))}
     </div>
@@ -129,7 +130,7 @@ export function Seg<T extends string>({ options, value, onChange }: { options: {
 /** A small "?" that opens the in-game guide at a chapter (src/pages/Guide.tsx). */
 export function HelpLink({ to }: { to: string }) {
   return (
-    <a className="help-q" href={`#/guide/${to}`} title="How this works" aria-label="How this works">
+    <a className="help-q" href={`#/guide/${to}`} title={t("How this works")} aria-label={t("How this works")}>
       ?
     </a>
   );
@@ -160,7 +161,7 @@ export function EmojiInput({ value, onChange }: { value: string; onChange: (v: s
       <input className="input" value={value ?? ""} onChange={(e) => onChange(e.target.value)} style={{ fontSize: 22, width: 90 }} />
       <div className="emoji-row">
         {EMOJI_SUGGEST.map((e) => (
-          <button type="button" key={e} onClick={() => onChange(e)} aria-label={`Use ${e}`}>
+          <button type="button" key={e} onClick={() => onChange(e)} aria-label={t("Use {emoji}", { emoji: e })}>
             {e}
           </button>
         ))}
@@ -180,7 +181,7 @@ export function DaysInput({ value, onChange }: { value: string; onChange: (v: st
           className={v[i] === "1" ? "on" : ""}
           onClick={() => onChange(v.slice(0, i) + (v[i] === "1" ? "0" : "1") + v.slice(i + 1))}
         >
-          {d}
+          {weekdayShort(i)}
         </button>
       ))}
     </div>

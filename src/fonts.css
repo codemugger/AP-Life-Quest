@@ -29,6 +29,32 @@
   src: local("SF Pro Text Bold"), local("SFProText-Bold"), local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Segoe UI Bold"), local("SegoeUI-Bold"), local("Roboto Bold"), local("Roboto-Bold"), local("Arial Bold"), local("Arial-BoldMT");
 }
 
+/* ---- Chinese (Settings → Language) ----
+   None of the pixel fonts have Chinese. Without this, Chinese in Classic text and in the pixel titles
+   would fall through to whatever the browser picks for "monospace" (a thin Song face on Windows).
+   These faces add the phone's own Chinese UI font to the Classic family for Chinese characters only. */
+@font-face {
+  font-family: "Quest"; font-weight: 400; font-display: swap;
+  src: local("PingFang SC Regular"), local("PingFangSC-Regular"), local("Microsoft YaHei UI"), local("MicrosoftYaHeiUI"), local("Microsoft YaHei"), local("MicrosoftYaHei"),
+    local("Noto Sans CJK SC Regular"), local("NotoSansCJKsc-Regular"), local("Noto Sans SC Regular"), local("NotoSansSC-Regular"), local("Source Han Sans SC Regular"), local("Hiragino Sans GB W3");
+  unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+/* Chinese in titles: the bold cut, scaled up to stand as tall and as chunky as the pixel title letters
+   (titles are small, e.g. 11px, and a regular 11px Chinese face looks tiny beside Press Start 2P).
+   Every title stack in shared/fonts.ts lists this face right after its own title font. */
+@font-face {
+  font-family: "Quest CJK Title"; font-weight: 400; font-display: swap; size-adjust: 125%;
+  src: local("PingFang SC Semibold"), local("PingFangSC-Semibold"), local("Microsoft YaHei UI Bold"), local("MicrosoftYaHeiUI-Bold"), local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"),
+    local("Noto Sans CJK SC Bold"), local("NotoSansCJKsc-Bold"), local("Noto Sans SC Bold"), local("NotoSansSC-Bold"), local("Source Han Sans SC Bold"), local("Hiragino Sans GB W6");
+  unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "Quest CJK Title"; font-weight: 700; font-display: swap; size-adjust: 125%;
+  src: local("PingFang SC Semibold"), local("PingFangSC-Semibold"), local("Microsoft YaHei UI Bold"), local("MicrosoftYaHeiUI-Bold"), local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"),
+    local("Noto Sans CJK SC Bold"), local("NotoSansCJKsc-Bold"), local("Noto Sans SC Bold"), local("NotoSansSC-Bold"), local("Source Han Sans SC Bold"), local("Hiragino Sans GB W6");
+  unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+}
+
 /* ---- Settings → Font picker ---- */
 .font-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .font-tile {

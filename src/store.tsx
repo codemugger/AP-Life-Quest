@@ -1,8 +1,9 @@
 // Game state store: loads/refreshes state, runs actions and hands their effects to the FX layer.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Fx, GameState } from "../shared/types";
 import { api, ApiError, g, getCharacter, readCache, writeCache } from "./api";
 import { useFx } from "./fx";
+import { localizeState, t, useLang } from "./i18n";
 import { setSoundEnabled } from "./sound";
 
 interface Store {
@@ -26,6 +27,7 @@ export function useGame() {
 
 export function GameProvider({ children, onLoggedOut }: { children: (loading: boolean) => ReactNode; onLoggedOut: () => void }) {
   const fx = useFx();
+  const { change: changeLang } = useLang();
   const cid = getCharacter();
   // Draw the last state seen on this device straight away; fresh data replaces it in a moment.
   const [state, setStateRaw] = useState<GameState | null>(() => (cid ? readCache<GameState>(cid) : null));
@@ -69,19 +71,19 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
       } catch (e) {
         if (e instanceof ApiError && (e.status === 401 || e.status === 0)) throw e; // logged out / offline: handled below
         // Never block the game because a day couldn't be closed; it retries on the next open.
-        fx.error(`Couldn't close finished days yet (${e instanceof Error ? e.message : e}). Will retry.`);
+        fx.error(t("Couldn't close finished days yet ({error}). Will retry.", { error: e instanceof Error ? e.message : String(e) }));
       }
       const s = await api<GameState>(g("state"));
       setState(s);
       setSoundEnabled(s.settings.sound);
       setError(null);
-      if (reports.length) fx.play(reports, s);
+      if (reports.length) fx.play(reports, localizeState(s));
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onLoggedOut();
       else {
         setError(e instanceof Error ? e.message : String(e));
         // with a saved view on screen, keep it and say so
-        if (stateRef.current) fx.error("Can't reach the server right now: showing what you last saw. Pull down or reopen to retry.");
+        if (stateRef.current) fx.error(t("Can't reach the server right now: showing what you last saw. Pull down or reopen to retry."));
       }
     } finally {
       loadingRef.current = false;
@@ -118,7 +120,7 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
         const s = await api<GameState>(g("state"));
         setState(s);
         setSoundEnabled(s.settings.sound);
-        if (r.fx?.length) fx.play(r.fx, s);
+        if (r.fx?.length) fx.play(r.fx, localizeState(s));
         return r.data;
       } catch (e) {
         handleErr(e);
@@ -130,17 +132,27 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
     [fx, handleErr, setState],
   );
 
-  if (!state) {
+  // The character's language wins: switching redraws the app in it (see src/i18n.tsx).
+  const lang = state?.settings.lang ?? "en";
+  useEffect(() => {
+    if (state) void changeLang(lang);
+  }, [lang, changeLang, state]);
+
+  // starter content and server-written text in the current language (the language never changes
+  // while this is mounted: a switch redraws the app)
+  const view = useMemo(() => (state ? localizeState(state) : null), [state]);
+
+  if (!state || !view) {
     return (
       <Ctx.Provider value={null}>
         {error ? (
           <div className="login-wrap">
             <div className="panel login">
               <div style={{ fontSize: 40 }}>📡</div>
-              <h1>Connection lost</h1>
+              <h1>{t("Connection lost")}</h1>
               <p className="muted">{error}</p>
               <button className="btn primary" onClick={() => void load()}>
-                Try again
+                {t("Try again")}
               </button>
             </div>
           </div>
@@ -151,6 +163,6 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
     );
   }
   return (
-    <Ctx.Provider value={{ state, refresh, act, busy, logDate: logDate || state.today, setLogDate }}>{children(false)}</Ctx.Provider>
+    <Ctx.Provider value={{ state: view, refresh, act, busy, logDate: logDate || state.today, setLogDate }}>{children(false)}</Ctx.Provider>
   );
 }

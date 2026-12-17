@@ -7,6 +7,7 @@ import { useAccount, type CharacterInfo } from "../account";
 import { useFx } from "../fx";
 import { EvolutionLine, Pet } from "../sprites";
 import { Empty, Field, Modal } from "../components/ui";
+import { st, t, tx } from "../i18n";
 
 export function play(id: string) {
   void api(`characters/${id}/select`, { body: {} }).finally(() => {
@@ -26,17 +27,15 @@ export default function Characters() {
   return (
     <>
       <div className="page-head">
-        <h1>🎮 Choose your save</h1>
-        <span className="small ink2">
-          {account.characters.length}/{account.user.max_characters} characters
-        </span>
+        <h1>{t("🎮 Choose your save")}</h1>
+        <span className="small ink2">{t("{n}/{max} characters", { n: account.characters.length, max: account.user.max_characters })}</span>
       </div>
       {account.legacy && (
         <div className="alert gold">
           <span className="big">📦</span>
           <div className="grow">
-            <b>Your v1 save is waiting.</b>
-            <div className="small">Bring everything you logged in v1 into a character (one time).</div>
+            <b>{t("Your v1 save is waiting.")}</b>
+            <div className="small">{t("Bring everything you logged in v1 into a character (one time).")}</div>
           </div>
           <button
             className="btn sm primary"
@@ -45,7 +44,7 @@ export default function Characters() {
               setImporting(true);
               try {
                 const r = await api<{ id: string }>("legacy/import", { body: {} });
-                fx.toast("v1 save imported!", "📦");
+                fx.toast(t("v1 save imported!"), "📦");
                 play(r.id);
               } catch (e) {
                 fx.error((e as Error).message);
@@ -53,7 +52,7 @@ export default function Characters() {
               }
             }}
           >
-            {importing ? "Importing…" : "Import"}
+            {t(importing ? "Importing…" : "Import")}
           </button>
         </div>
       )}
@@ -75,7 +74,7 @@ export default function Characters() {
               </div>
               {s && (
                 <div className="small ink2">
-                  {s.pet_name} · Lv {s.level} {s.title}
+                  {s.pet_name} · Lv {s.level} {t(s.title)}
                 </div>
               )}
               {s && (
@@ -87,13 +86,13 @@ export default function Characters() {
               )}
               <div className="row" style={{ justifyContent: "center" }}>
                 <button className="btn primary" onClick={() => play(ch.id)}>
-                  ▶ Play
+                  {t("▶ Play")}
                 </button>
-                <button className="btn xs" onClick={() => setDel(ch)} aria-label={`Delete ${ch.name}`}>
+                <button className="btn xs" onClick={() => setDel(ch)} aria-label={t("Delete {name}", { name: ch.name })}>
                   🗑
                 </button>
               </div>
-              {last && <span className="tiny muted">last played</span>}
+              {last && <span className="tiny muted">{t("last played")}</span>}
             </div>
           );
         })}
@@ -101,13 +100,13 @@ export default function Characters() {
           <button className="panel char-card new" onClick={() => setCreating(true)} style={{ margin: 4 }}>
             <Pet stage={0} mood="content" scale={4} className="pet-sprite" />
             <span className="px-font" style={{ fontSize: 11 }}>
-              New character
+              {t("New character")}
             </span>
-            <span className="small muted">Hatch a new adventure</span>
+            <span className="small muted">{t("Hatch a new adventure")}</span>
           </button>
         )}
       </div>
-      {!account.characters.length && !account.legacy && <Empty emoji="✨">Create your first character to start playing.</Empty>}
+      {!account.characters.length && !account.legacy && <Empty emoji="✨">{t("Create your first character to start playing.")}</Empty>}
       {creating && (
         <CreateWizard
           onClose={() => setCreating(false)}
@@ -159,28 +158,33 @@ function CreateWizard({ onClose, onCreated }: { onClose: () => void; onCreated: 
     }
   };
   const options = [
-    ...account.templates.map((t) => ({ id: t.id, name: t.name, description: t.description })),
-    ...account.characters.map((c) => ({ id: `copy:${c.id}`, name: `Copy ${c.summary?.name ?? c.name}'s setup`, description: "Same quests, trackers, shop and vouchers. Fresh progress." })),
+    // template names and descriptions are starter text from the server
+    ...account.templates.map((tm) => ({ id: tm.id, name: st(tm.name), description: st(tm.description) })),
+    ...account.characters.map((c) => ({
+      id: `copy:${c.id}`,
+      name: t("Copy {name}'s setup", { name: c.summary?.name ?? c.name }),
+      description: t("Same quests, trackers, shop and vouchers. Fresh progress."),
+    })),
   ];
   return (
     <Modal
-      title={["🥚 Who's playing?", "🎨 Design your pet", "📜 Choose your starting quests"][step]}
+      title={[t("🥚 Who's playing?"), t("🎨 Design your pet"), t("📜 Choose your starting quests")][step]}
       onClose={onClose}
       wide
       actions={
         <>
           {step > 0 && (
             <button className="btn" onClick={() => setStep((step - 1) as Step)}>
-              ◀ Back
+              {t("◀ Back")}
             </button>
           )}
           {step < 2 ? (
             <button className="btn primary" disabled={!name.trim() || !pet.trim()} onClick={() => setStep((step + 1) as Step)}>
-              Next ▶
+              {t("Next ▶")}
             </button>
           ) : (
             <button className="btn good" disabled={busy} onClick={create}>
-              {busy ? "Hatching…" : "🐣 Hatch!"}
+              {t(busy ? "Hatching…" : "🐣 Hatch!")}
             </button>
           )}
         </>
@@ -188,14 +192,14 @@ function CreateWizard({ onClose, onCreated }: { onClose: () => void; onCreated: 
     >
       <div className="center" style={{ marginBottom: 8, display: "flex", flexDirection: "column", alignItems: "center" }}>
         <Pet stage={2} mood="happy" {...look} scale={5} maxH={110} className="pet-sprite" />
-        <div className="tiny muted">(It starts as an egg and evolves into new forms as you level up.)</div>
+        <div className="tiny muted">{t("(It starts as an egg and evolves into new forms as you level up.)")}</div>
       </div>
       {step === 0 && (
         <>
-          <Field label="Character name" help="Your hero's name (often just your own name)">
+          <Field label={t("Character name")} help={t("Your hero's name (often just your own name)")}>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus />
           </Field>
-          <Field label="Pet name">
+          <Field label={t("Pet name")}>
             <input className="input" value={pet} onChange={(e) => setPet(e.target.value)} maxLength={40} />
           </Field>
         </>
@@ -203,7 +207,7 @@ function CreateWizard({ onClose, onCreated }: { onClose: () => void; onCreated: 
       {step === 1 && (
         <>
           <div className="panel-title">
-            <h2>Species</h2>
+            <h2>{t("Species")}</h2>
           </div>
           <div className="row wrap">
             {SPECIES.map((sp) => (
@@ -217,30 +221,30 @@ function CreateWizard({ onClose, onCreated }: { onClose: () => void; onCreated: 
                 style={{ margin: 4 }}
               >
                 <Pet stage={2} mood="content" {...look} species={sp.id} color={species === sp.id ? color : sp.color} scale={3} maxW={70} />
-                <span className="small">{sp.name}</span>
+                <span className="small">{t(sp.name)}</span>
               </button>
             ))}
           </div>
           <EvolutionLine species={species} stage={0} look={look} />
           <div className="panel-title" style={{ marginTop: 8 }}>
-            <h2>Colour</h2>
+            <h2>{t("Colour")}</h2>
           </div>
           <div className="row wrap">
             {Object.entries(PET_COLORS).map(([k, c]) => (
-              <button key={k} className={`swatch-btn ${color === k ? "on" : ""}`} style={{ background: c.b }} onClick={() => setColor(k)} aria-label={c.name} title={c.name} />
+              <button key={k} className={`swatch-btn ${color === k ? "on" : ""}`} style={{ background: c.b }} onClick={() => setColor(k)} aria-label={t(c.name)} title={t(c.name)} />
             ))}
             <label className="row small" style={{ marginLeft: 6 }}>
-              custom
+              {t("custom")}
               <input type="color" value={/^#/.test(color) ? color : "#7ec8a0"} onChange={(e) => setColor(e.target.value)} style={{ width: 44, height: 34, border: 0, background: "none" }} />
             </label>
           </div>
           <div className="panel-title" style={{ marginTop: 8 }}>
-            <h2>Eyes</h2>
+            <h2>{t("Eyes")}</h2>
           </div>
           <div className="row wrap">
             {EYES.map((e) => (
               <button key={e.id} className={`btn sm ${eyes === e.id ? "pressed gold" : ""}`} onClick={() => setEyes(e.id)}>
-                {e.name}
+                {t(e.name)}
               </button>
             ))}
           </div>
@@ -259,7 +263,7 @@ function CreateWizard({ onClose, onCreated }: { onClose: () => void; onCreated: 
               </div>
             </label>
           ))}
-          <p className="tiny muted">You can edit, add or delete every quest, tracker, reward and voucher later.</p>
+          <p className="tiny muted">{t("You can edit, add or delete every quest, tracker, reward and voucher later.")}</p>
         </div>
       )}
     </Modal>
@@ -273,12 +277,12 @@ function DeleteCharacter({ ch, onClose, onDone }: { ch: CharacterInfo; onClose: 
   const name = ch.name;
   return (
     <Modal
-      title="🗑 Delete character"
+      title={t("🗑 Delete character")}
       onClose={onClose}
       actions={
         <>
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             className="btn danger"
@@ -287,7 +291,7 @@ function DeleteCharacter({ ch, onClose, onDone }: { ch: CharacterInfo; onClose: 
               setBusy(true);
               try {
                 await api(`characters/${ch.id}`, { method: "DELETE", body: { confirm: typed } });
-                fx.toast(`${name} was deleted`, "🗑");
+                fx.toast(t("{name} was deleted", { name }), "🗑");
                 onDone();
               } catch (e) {
                 fx.error((e as Error).message);
@@ -295,16 +299,18 @@ function DeleteCharacter({ ch, onClose, onDone }: { ch: CharacterInfo; onClose: 
               }
             }}
           >
-            Delete forever
+            {t("Delete forever")}
           </button>
         </>
       }
     >
       <p>
-        This permanently deletes <b>{name}</b>, including all progress, history, pictures and save points. Download a backup first (in that character's Settings) if
-        you might want it back.
+        {tx(
+          "This permanently deletes {name}, including all progress, history, pictures and save points. Download a backup first (in that character's Settings) if you might want it back.",
+          { name: <b>{name}</b> },
+        )}
       </p>
-      <Field label={`Type ${name} to confirm`}>
+      <Field label={t("Type {name} to confirm", { name })}>
         <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} />
       </Field>
     </Modal>

@@ -99,40 +99,105 @@ async function today(ctx: Ctx) {
   };
 }
 
-/** When yesterday finally closes, e.g. "4 pm". */
-const closeTime = (ctx: Ctx) => clockLabel(closesAt(addDays(ctx.today, -1), ctx.s.timezone, ctx.s.day_start_hour, ctx.s.grace_hours), ctx.s.timezone);
-
-const list = (names: string[], max = 3) => (names.length > max ? `${names.slice(0, max).join(", ")} +${names.length - max}` : names.join(", "));
+const list = (names: string[], sep: string, max = 3) => (names.length > max ? `${names.slice(0, max).join(sep)} +${names.length - max}` : names.join(sep));
 const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+
+/** "下午4点", "上午7:30": the clock words the app uses in Chinese (src/i18n/zh/shared.ts). */
+function zhClock(ms: number, tz: string) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hourCycle: "h12" }).formatToParts(new Date(ms));
+  const get = (k: string) => parts.find((p) => p.type === k)?.value ?? "";
+  const h = get("hour");
+  const m = get("minute");
+  const half = get("dayPeriod").toLowerCase() === "pm" ? "下午" : "上午";
+  if (m !== "00") return `${half}${h}:${m}`;
+  return h === "12" ? (half === "下午" ? "中午12点" : "凌晨12点") : `${half}${h}点`;
+}
+
+/**
+ * What reminders say, in the character's language (the Worker has no dictionaries, so the Chinese
+ * lives here). Quest, promise and note titles are the player's own words and stay as written.
+ */
+const EN = {
+  clock: clockLabel,
+  names: (xs: string[]) => list(xs, ", "),
+  goodMorning: (name: string) => `☀️ Good morning, ${name}`,
+  yesterdayList: (until: string, names: string) => `⏳ Yesterday's promises, until ${until}: ${names}`,
+  yesterdayCount: (n: number, until: string) => `⏳ ${many(n, "promise")} from yesterday, until ${until}`,
+  pickTop: (n: number) => `🎯 Pick today's top ${n} and lock in`,
+  promisedList: (names: string) => `🎯 Promised: ${names}`,
+  promisedCount: (n: number) => `🎯 ${many(n, "promise")} today`,
+  dueList: (names: string) => `⏰ Due today: ${names}`,
+  dueCount: (n: number) => `⏰ ${many(n, "to-do")} due today`,
+  lateList: (names: string) => `🔥 Late: ${names}`,
+  lateCount: (n: number) => `🔥 ${many(n, "late to-do")}`,
+  dailiesToDo: (n: number) => `⚔️ ${many(n, "daily", "dailies")} to do`,
+  leftList: (names: string) => `🎯 Promises left: ${names}`,
+  leftCount: (n: number) => `🎯 ${many(n, "promise")} left`,
+  eachHp: (hp: number) => ` (−${hp} HP each if missed)`,
+  dailiesLeft: (n: number) => `⚔️ ${many(n, "daily", "dailies")} left`,
+  stillTime: "🌙 Still time today",
+  noteReminder: "Note reminder",
+  tapNote: "Tap to open the note",
+};
+
+const ZH: typeof EN = {
+  clock: zhClock,
+  names: (xs) => list(xs, "、"),
+  goodMorning: (name) => `☀️ 早安，${name}`,
+  yesterdayList: (until, names) => `⏳ 昨天的承诺（${until}前完成）：${names}`,
+  yesterdayCount: (n, until) => `⏳ 昨天还有${n}个承诺，${until}前完成`,
+  pickTop: (n) => `🎯 选好并锁定今日前${n}件事`,
+  promisedList: (names) => `🎯 已承诺：${names}`,
+  promisedCount: (n) => `🎯 今天承诺了${n}件事`,
+  dueList: (names) => `⏰ 今天到期：${names}`,
+  dueCount: (n) => `⏰ ${n}个待办今天到期`,
+  lateList: (names) => `🔥 逾期：${names}`,
+  lateCount: (n) => `🔥 ${n}个待办已逾期`,
+  dailiesToDo: (n) => `⚔️ 还有${n}个每日任务要做`,
+  leftList: (names) => `🎯 还没兑现的承诺：${names}`,
+  leftCount: (n) => `🎯 还有${n}个承诺没兑现`,
+  eachHp: (hp) => `（没兑现的每个 −${hp} HP）`,
+  dailiesLeft: (n) => `⚔️ 还剩${n}个每日任务`,
+  stillTime: "🌙 今天还来得及",
+  noteReminder: "笔记提醒",
+  tapNote: "点一下打开笔记",
+};
+
+const words = (ctx: Ctx) => (ctx.s.lang === "zh" ? ZH : EN);
+
+/** When yesterday finally closes, e.g. "4 pm" (下午4点). */
+const closeTime = (ctx: Ctx) =>
+  words(ctx).clock(closesAt(addDays(ctx.today, -1), ctx.s.timezone, ctx.s.day_start_hour, ctx.s.grace_hours), ctx.s.timezone);
 
 async function morning(ctx: Ctx): Promise<Omit<Reminder, "kind" | "ref"> | null> {
   const t = await today(ctx);
+  const w = words(ctx);
   const show = ctx.s.push_details;
   const lines: string[] = [];
   if (t.yesterdayLeft.length)
-    lines.push(show ? `⏳ Yesterday's promises, until ${closeTime(ctx)}: ${list(t.yesterdayLeft)}` : `⏳ ${many(t.yesterdayLeft.length, "promise")} from yesterday, until ${closeTime(ctx)}`);
-  if (!t.promised.length && t.open) lines.push(`🎯 Pick today's top ${ctx.s.promise_max} and lock in`);
-  else if (t.promisesLeft.length) lines.push(show ? `🎯 Promised: ${list(t.promisesLeft)}` : `🎯 ${many(t.promisesLeft.length, "promise")} today`);
-  if (t.dueToday.length) lines.push(show ? `⏰ Due today: ${list(t.dueToday)}` : `⏰ ${many(t.dueToday.length, "to-do")} due today`);
-  if (t.late.length) lines.push(show ? `🔥 Late: ${list(t.late)}` : `🔥 ${many(t.late.length, "late to-do")}`);
-  if (t.dailiesLeft) lines.push(`⚔️ ${many(t.dailiesLeft, "daily", "dailies")} to do`);
+    lines.push(show ? w.yesterdayList(closeTime(ctx), w.names(t.yesterdayLeft)) : w.yesterdayCount(t.yesterdayLeft.length, closeTime(ctx)));
+  if (!t.promised.length && t.open) lines.push(w.pickTop(ctx.s.promise_max));
+  else if (t.promisesLeft.length) lines.push(show ? w.promisedList(w.names(t.promisesLeft)) : w.promisedCount(t.promisesLeft.length));
+  if (t.dueToday.length) lines.push(show ? w.dueList(w.names(t.dueToday)) : w.dueCount(t.dueToday.length));
+  if (t.late.length) lines.push(show ? w.lateList(w.names(t.late)) : w.lateCount(t.late.length));
+  if (t.dailiesLeft) lines.push(w.dailiesToDo(t.dailiesLeft));
   if (!lines.length) return null;
-  return { title: `☀️ Good morning, ${ctx.s.player_name}`, body: lines.join("\n"), url: "/#/", ttl: 4 * 3600 };
+  return { title: w.goodMorning(ctx.s.player_name), body: lines.join("\n"), url: "/#/", ttl: 4 * 3600 };
 }
 
 async function evening(ctx: Ctx): Promise<Omit<Reminder, "kind" | "ref"> | null> {
   const t = await today(ctx);
+  const w = words(ctx);
   const show = ctx.s.push_details;
   const lines: string[] = [];
   if (t.promisesLeft.length)
     lines.push(
-      (show ? `🎯 Promises left: ${list(t.promisesLeft)}` : `🎯 ${many(t.promisesLeft.length, "promise")} left`) +
-        (ctx.s.promise_hp ? ` (−${ctx.s.promise_hp} HP each if missed)` : ""),
+      (show ? w.leftList(w.names(t.promisesLeft)) : w.leftCount(t.promisesLeft.length)) + (ctx.s.promise_hp ? w.eachHp(ctx.s.promise_hp) : ""),
     );
-  if (t.dueToday.length) lines.push(show ? `⏰ Due today: ${list(t.dueToday)}` : `⏰ ${many(t.dueToday.length, "to-do")} due today`);
-  if (t.dailiesLeft) lines.push(`⚔️ ${many(t.dailiesLeft, "daily", "dailies")} left`);
+  if (t.dueToday.length) lines.push(show ? w.dueList(w.names(t.dueToday)) : w.dueCount(t.dueToday.length));
+  if (t.dailiesLeft) lines.push(w.dailiesLeft(t.dailiesLeft));
   if (!lines.length) return null;
-  return { title: "🌙 Still time today", body: lines.join("\n"), url: "/#/", ttl: 3 * 3600 };
+  return { title: w.stillTime, body: lines.join("\n"), url: "/#/", ttl: 3 * 3600 };
 }
 
 /** Morning and evening slots near `now`: today's and tomorrow's, as instants. */
@@ -175,8 +240,8 @@ export async function dueReminders(ctx: Ctx): Promise<Reminder[]> {
       out.push({
         kind: "note",
         ref,
-        title: `⏰ ${ctx.s.push_details && n.title ? n.title : "Note reminder"}`,
-        body: "Tap to open the note",
+        title: `⏰ ${ctx.s.push_details && n.title ? n.title : words(ctx).noteReminder}`,
+        body: words(ctx).tapNote,
         url: `/#/notes/${n.id}`,
         ttl: 3 * 3600,
       });
@@ -210,7 +275,10 @@ export async function deliver(ctx: Ctx, v: Vapid, list: Reminder[], char: string
       const claim = await stmt(ctx.db, "INSERT OR IGNORE INTO push_sent (kind, ref) VALUES (?, ?)", r.kind, r.ref).run();
       if (!claim.meta.changes || !r.title) continue;
     }
-    const message = { title: r.title, body: r.body, url: r.url, tag: r.kind === "note" ? `note-${r.ref.split("@")[0]}` : r.kind, char };
+    // the test reminder is written in English (worker/game/api.ts); in Chinese it's swapped here
+    const { title, body } =
+      r.kind === "test" && ctx.s.lang === "zh" ? { title: "🔔 AP Life Quest 测试通知", body: `${ctx.s.pet_name}向你问好！这台设备可以收到提醒了。` } : r;
+    const message = { title, body, url: r.url, tag: r.kind === "note" ? `note-${r.ref.split("@")[0]}` : r.kind, char };
     for (const d of devs) {
       const res = await sendPush(d, message, v, { ttl: r.ttl, topic: r.kind === "note" ? undefined : r.kind });
       if (res.result === "ok") {

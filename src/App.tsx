@@ -10,6 +10,7 @@ import { Pet } from "./sprites";
 import { Hud } from "./components/Hud";
 import { HighwayButton, HighwayProvider } from "./components/Highway";
 import { useLook } from "./look";
+import { N, t, tx } from "./i18n";
 import Camp from "./pages/Camp";
 import { Join, Login, Setup } from "./pages/Login";
 import Quests from "./pages/Quests";
@@ -43,7 +44,7 @@ function useRoute() {
   return r;
 }
 
-function Splash({ text = "Loading your save…" }: { text?: string }) {
+function Splash({ text = t("Loading your save…") }: { text?: string }) {
   return (
     <div className="login-wrap">
       <div className="center">
@@ -57,16 +58,16 @@ function Splash({ text = "Loading your save…" }: { text?: string }) {
 }
 
 const GAME_NAV = [
-  { id: "camp", label: "Camp", ico: "🏕️" },
-  { id: "quests", label: "Quests", ico: "⚔️" },
-  { id: "notes", label: "Notes", ico: "📒" },
-  { id: "body", label: "Body", ico: "💗" },
-  { id: "shop", label: "Shop", ico: "🛒" },
-  { id: "journey", label: "Journey", ico: "🗺️" },
-  { id: "trophies", label: "Trophies", ico: "🏆" },
-  { id: "log", label: "Log", ico: "📜" },
-  { id: "settings", label: "Settings", ico: "⚙️" },
-  { id: "guide", label: "Guide", ico: "📖" },
+  { id: "camp", label: N("Camp"), ico: "🏕️" },
+  { id: "quests", label: N("Quests"), ico: "⚔️" },
+  { id: "notes", label: N("Notes"), ico: "📒" },
+  { id: "body", label: N("Body"), ico: "💗" },
+  { id: "shop", label: N("Shop"), ico: "🛒" },
+  { id: "journey", label: N("Journey"), ico: "🗺️" },
+  { id: "trophies", label: N("Trophies"), ico: "🏆" },
+  { id: "log", label: N("Log"), ico: "📜" },
+  { id: "settings", label: N("Settings"), ico: "⚙️" },
+  { id: "guide", label: N("Guide"), ico: "📖" },
 ];
 /** How many of GAME_NAV fit in the phone tab bar (the rest live under ☰ More). */
 const TABBAR = 5;
@@ -75,9 +76,9 @@ const MORE = ["journey", "trophies", "log", "settings", "guide", "more", ...ACCO
 
 function accountNav(owner: boolean) {
   return [
-    { id: "characters", label: "Characters", ico: "🎮" },
-    { id: "account", label: "Account", ico: "👤" },
-    ...(owner ? [{ id: "admin", label: "Admin", ico: "👑" }] : []),
+    { id: "characters", label: N("Characters"), ico: "🎮" },
+    { id: "account", label: N("Account"), ico: "👤" },
+    ...(owner ? [{ id: "admin", label: N("Admin"), ico: "👑" }] : []),
   ];
 }
 
@@ -95,23 +96,23 @@ function AccountShell({ page }: { page: string }) {
           <span className="px-font" style={{ fontSize: 12, flex: "1 1 0" }}>
             AP LIFE QUEST
           </span>
-          <nav className="row wrap" aria-label="Account" style={{ justifyContent: "flex-end", gap: 2, minWidth: 0 }}>
+          <nav className="row wrap" aria-label={t("Account")} style={{ justifyContent: "flex-end", gap: 2, minWidth: 0 }}>
             <HighwayButton />
             {hasChar && (
-              <button className="btn xs" onClick={() => go("camp")} aria-label="Back to game">
-                ◀ <span className="hide-sm">Back to&nbsp;</span>game
+              <button className="btn xs" onClick={() => go("camp")} aria-label={t("Back to game")}>
+                ◀ {tx("{back}game", { back: <span className="hide-sm">{t("Back to\u00a0")}</span> })}
               </button>
             )}
             {accountNav(account.user.role === "owner").map((n) => (
               <button key={n.id} className={`btn xs ${page === n.id ? "gold" : ""}`} onClick={() => go(n.id)} aria-current={page === n.id ? "page" : undefined}>
-                {n.ico} <span className="hide-sm">{n.label}</span>
+                {n.ico} <span className="hide-sm">{t(n.label)}</span>
               </button>
             ))}
           </nav>
         </div>
       </header>
       <main className="main solo">
-        <Suspense fallback={<div className="empty">Loading…</div>}>
+        <Suspense fallback={<div className="empty">{t("Loading…")}</div>}>
           {page === "account" ? <AccountPage /> : page === "admin" && account.user.role === "owner" ? <Admin /> : <Characters />}
         </Suspense>
       </main>
@@ -126,13 +127,13 @@ function useReminders() {
   const [now, setNow] = useState(() => Date.now());
   const told = useRef(new Set<string>());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
   }, []);
   useEffect(() => {
     const fresh = state.notes.filter((n) => reminderDue(n.remind_at, now) && !told.current.has(`${n.id}@${n.remind_at}`));
     fresh.forEach((n) => told.current.add(`${n.id}@${n.remind_at}`));
-    for (const n of fresh.slice(0, 3)) fx.toast(`Reminder: ${n.title || "a note"}`, "⏰");
+    for (const n of fresh.slice(0, 3)) fx.toast(t("Reminder: {title}", { title: n.title || t("a note") }), "⏰");
   }, [state.notes, now, fx]);
   return now;
 }
@@ -188,7 +189,7 @@ function GameShell() {
   const isOn = (id: string) => page === id || (id === "camp" && !GAME_NAV.some((x) => x.id === page) && page !== "more");
   return (
     <div className="app">
-      <nav className="sidenav" aria-label="Main">
+      <nav className="sidenav" aria-label={t("Main")}>
         <div className="brand">
           AP LIFE
           <br />
@@ -196,14 +197,14 @@ function GameShell() {
         </div>
         {GAME_NAV.map((n) => (
           <button key={n.id} className={isOn(n.id) ? "on" : ""} onClick={() => go(n.id)}>
-            <span>{n.ico}</span> {n.label}
+            <span>{n.ico}</span> {t(n.label)}
             {!!badges[n.id] && <span className="badge-dot">{badges[n.id]}</span>}
           </button>
         ))}
         <div className="nav-sep" />
         {extra.map((n) => (
           <button key={n.id} onClick={() => go(n.id)}>
-            <span>{n.ico}</span> {n.label}
+            <span>{n.ico}</span> {t(n.label)}
           </button>
         ))}
         <div className="foot">
@@ -213,15 +214,15 @@ function GameShell() {
       </nav>
       <Hud />
       <main className="main">
-        <Suspense fallback={<div className="empty">Loading…</div>}>{content}</Suspense>
+        <Suspense fallback={<div className="empty">{t("Loading…")}</div>}>{content}</Suspense>
       </main>
-      <nav className="tabbar" aria-label="Main">
-        {[...GAME_NAV.slice(0, TABBAR), { id: "more", label: "More", ico: "☰" }].map((n) => {
+      <nav className="tabbar" aria-label={t("Main")}>
+        {[...GAME_NAV.slice(0, TABBAR), { id: "more", label: N("More"), ico: "☰" }].map((n) => {
           const on = n.id === "more" ? MORE.includes(page) : isOn(n.id);
           return (
             <button key={n.id} className={on ? "on" : ""} onClick={() => go(n.id)} aria-current={on ? "page" : undefined}>
               <span className="ico">{n.ico}</span>
-              {n.label}
+              {t(n.label)}
               {!!badges[n.id] && <span className="badge-dot">{badges[n.id]}</span>}
             </button>
           );
@@ -236,13 +237,13 @@ function More() {
   return (
     <>
       <div className="page-head">
-        <h1>☰ More</h1>
+        <h1>{t("☰ More")}</h1>
       </div>
       <div className="cards">
         {[...GAME_NAV.slice(TABBAR), ...accountNav(account.user.role === "owner")].map((n) => (
           <a key={n.id} href={`#/${n.id}`} className="panel trophy" style={{ textDecoration: "none", color: "inherit", margin: 4 }}>
             <span className="t-emoji">{n.ico}</span>
-            <span className="t-name">{n.label}</span>
+            <span className="t-name">{t(n.label)}</span>
           </a>
         ))}
       </div>
@@ -306,14 +307,14 @@ export default function App() {
       <div className="login-wrap">
         <div className="panel login">
           <div style={{ fontSize: 40 }}>📡</div>
-          <h1>Can't reach the castle</h1>
+          <h1>{t("Can't reach the castle")}</h1>
           <button className="btn primary" onClick={loadMe}>
-            Try again
+            {t("Try again")}
           </button>
         </div>
       </div>
     );
-  else if (!me) body = <Splash text="Waking up…" />;
+  else if (!me) body = <Splash text={t("Waking up…")} />;
   else if (!me.authed) {
     if (route.page === "join" && route.sub) body = <Join code={route.sub} onDone={loadMe} />;
     else if (me.needs_setup) body = <Setup me={me} onDone={loadMe} />;

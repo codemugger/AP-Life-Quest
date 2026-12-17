@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { uploadMedia } from "../../api";
 import { useFx } from "../../fx";
+import { t } from "../../i18n";
 import { Modal } from "../ui";
 import { AudioPlayer, clock } from "./AudioPlayer";
 
@@ -20,7 +21,7 @@ export function VoiceRecorder({ onDone, onClose }: { onDone: (media: number, dur
   const started = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const stopAll = () => {
-    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
   };
   useEffect(
@@ -54,8 +55,8 @@ export function VoiceRecorder({ onDone, onClose }: { onDone: (media: number, dur
       };
       tick();
     } catch {
-      const t = setInterval(() => setSecs((Date.now() - started.current) / 1000), 250);
-      return () => clearInterval(t);
+      const timer = setInterval(() => setSecs((Date.now() - started.current) / 1000), 250);
+      return () => clearInterval(timer);
     }
     return () => {
       cancelAnimationFrame(raf);
@@ -65,16 +66,16 @@ export function VoiceRecorder({ onDone, onClose }: { onDone: (media: number, dur
 
   const start = async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      fx.error("This browser can't record audio. Try picking an audio file instead.");
+      fx.error(t("This browser can't record audio. Try picking an audio file instead."));
       return;
     }
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
-      fx.error("Microphone access was blocked. Allow it in your browser settings and try again.");
+      fx.error(t("Microphone access was blocked. Allow it in your browser settings and try again."));
       return;
     }
-    const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
+    const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type));
     const r = new MediaRecorder(stream.current, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 48_000 });
     const parts: Blob[] = [];
     r.ondataavailable = (e) => e.data.size && parts.push(e.data);
@@ -93,8 +94,8 @@ export function VoiceRecorder({ onDone, onClose }: { onDone: (media: number, dur
 
   const pickFile = (f: File | undefined) => {
     if (!f) return;
-    if (!f.type.startsWith("audio/")) return fx.error("Please choose an audio file");
-    if (f.size > MAX_BYTES) return fx.error("That clip is too long (max about 5 minutes / 1.9 MB)");
+    if (!f.type.startsWith("audio/")) return fx.error(t("Please choose an audio file"));
+    if (f.size > MAX_BYTES) return fx.error(t("That clip is too long (max about 5 minutes / 1.9 MB)"));
     const url = URL.createObjectURL(f);
     const a = new Audio();
     a.preload = "metadata";
@@ -106,7 +107,7 @@ export function VoiceRecorder({ onDone, onClose }: { onDone: (media: number, dur
 
   const save = async () => {
     if (!clip) return;
-    if (clip.blob.size > MAX_BYTES) return fx.error("That clip is too long (max about 5 minutes)");
+    if (clip.blob.size > MAX_BYTES) return fx.error(t("That clip is too long (max about 5 minutes)"));
     setPhase("saving");
     try {
       const id = await uploadMedia(clip.blob, 0, 0);
@@ -127,39 +128,39 @@ export function VoiceRecorder({ onDone, onClose }: { onDone: (media: number, dur
   };
 
   return (
-    <Modal title="🎙️ Voice memo" onClose={close}>
+    <Modal title={t("🎙️ Voice memo")} onClose={close}>
       <div className="recorder">
         {phase === "rec" ? (
           <>
-            <button className="rec-btn on" onClick={() => rec.current?.stop()} aria-label="Stop recording">
+            <button className="rec-btn on" onClick={() => rec.current?.stop()} aria-label={t("Stop recording")}>
               ■
             </button>
             <div className="px-font rec-time">{clock(secs)}</div>
             <div className="bar hp rec-level" aria-hidden="true">
               <i style={{ width: `${Math.min(100, level * 160)}%` }} />
             </div>
-            <p className="small muted">Recording… tap ■ to stop (max {MAX_SECONDS / 60} min)</p>
+            <p className="small muted">{t("Recording… tap ■ to stop (max {n} min)", { n: MAX_SECONDS / 60 })}</p>
           </>
         ) : clip ? (
           <>
             <AudioPlayer src={clip.url} duration={clip.duration} />
             <div className="row wrap" style={{ justifyContent: "center", marginTop: 12 }}>
               <button className="btn sm" disabled={phase === "saving"} onClick={() => (URL.revokeObjectURL(clip.url), setClip(null), setPhase("idle"))}>
-                ↺ Redo
+                {t("↺ Redo")}
               </button>
               <button className="btn good" disabled={phase === "saving"} onClick={save}>
-                {phase === "saving" ? "Saving…" : "＋ Add to note"}
+                {phase === "saving" ? t("Saving…") : t("＋ Add to note")}
               </button>
             </div>
           </>
         ) : (
           <>
-            <button className="rec-btn" onClick={start} aria-label="Start recording">
+            <button className="rec-btn" onClick={start} aria-label={t("Start recording")}>
               ●
             </button>
-            <p className="small ink2">Tap to record. Great for quick thoughts, meeting notes or a voice diary.</p>
+            <p className="small ink2">{t("Tap to record. Great for quick thoughts, meeting notes or a voice diary.")}</p>
             <button className="linkbtn" onClick={() => file.current?.click()}>
-              or pick an audio file…
+              {t("or pick an audio file…")}
             </button>
             <input ref={file} type="file" accept="audio/*" className="hide" onChange={(e) => (pickFile(e.target.files?.[0]), (e.target.value = ""))} />
           </>

@@ -2,6 +2,7 @@
 import { memo, useEffect, useState, type ReactElement } from "react";
 import { formName, STAGES } from "../shared/levels";
 import { buildPet, PET_COLORS, petPalette, petSize, type Mood } from "../shared/petgrid";
+import { N, t } from "./i18n";
 import "./pets.css";
 
 export { PET_COLORS, type Mood };
@@ -124,12 +125,12 @@ export function Pet({
   useEffect(() => {
     if (silhouette || mood === "sleep" || mood === "fainted") return;
     let t2: ReturnType<typeof setTimeout>;
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       setBlink(true);
       t2 = setTimeout(() => setBlink(false), 160);
     }, 3200 + Math.random() * 1500);
     return () => {
-      clearInterval(t);
+      clearInterval(timer);
       clearTimeout(t2);
     };
   }, [mood, silhouette]);
@@ -140,13 +141,13 @@ export function Pet({
   const size = petSize(stage, species);
   const fit = Math.min(scale, maxW ? maxW / size.w : scale, maxH ? maxH / size.h : scale);
   const px = Math.max(1, Math.floor(fit * 4) / 4); // quarter steps keep the pixels even
-  return <Sprite grid={grid} palette={pal} scale={px} className={className} title={silhouette ? "Not discovered yet" : "Your pet"} />;
+  return <Sprite grid={grid} palette={pal} scale={px} className={className} title={t(silhouette ? "Not discovered yet" : "Your pet")} />;
 }
 
 /** Pokédex-style row: every form of a species, with the ones not reached yet as silhouettes. */
 export function EvolutionLine({ species, stage, look }: { species: string; stage: number; look: PetLook }) {
   return (
-    <div className="evo-line" role="list" aria-label="Evolution line">
+    <div className="evo-line" role="list" aria-label={t("Evolution line")}>
       {STAGES.map((st, i) => {
         const known = i <= stage;
         return (
@@ -154,8 +155,8 @@ export function EvolutionLine({ species, stage, look }: { species: string; stage
             <div className="evo-pet">
               <Pet stage={i} mood="content" {...look} species={species} hat={null} face={null} scale={2} maxW={56} silhouette={!known} />
             </div>
-            <span className="evo-name">{known ? formName(species, i) : "???"}</span>
-            <span className="tiny muted">{i === 0 ? "start" : `Lv ${st.level}`}</span>
+            <span className="evo-name">{known ? t(formName(species, i)) : "???"}</span>
+            <span className="tiny muted">{i === 0 ? t("start") : `Lv ${st.level}`}</span>
           </div>
         );
       })}
@@ -179,9 +180,13 @@ const CHEST = [
   "oooooooooooo",
 ];
 const RARITY_TRIM: Record<string, string> = { common: "#c9b48f", rare: "#5ab8ff", epic: "#b57bff", legendary: "#ffc93c" };
+const RARITY_WORD: Record<string, string> = { common: N("common"), rare: N("rare"), epic: N("epic"), legendary: N("legendary") };
+
+/** A chest rarity as a word in the app's language: "rare" / "稀有". */
+export const rarityName = (rarity: string) => t(RARITY_WORD[rarity] ?? rarity);
 
 export function Chest({ rarity, scale = 5, className }: { rarity: string; scale?: number; className?: string }) {
-  return <Sprite grid={CHEST} palette={{ T: RARITY_TRIM[rarity] ?? RARITY_TRIM.common }} scale={scale} className={className} title={`${rarity} chest`} />;
+  return <Sprite grid={CHEST} palette={{ T: RARITY_TRIM[rarity] ?? RARITY_TRIM.common }} scale={scale} className={className} title={t("{rarity} chest", { rarity: rarityName(rarity) })} />;
 }
 
 const COIN = ["..oooo..", ".oyyyyo.", "oyywwyGo", "oywyyyGo", "oyyyyyGo", "oyyyyGGo", ".oGGGGo.", "..oooo.."];

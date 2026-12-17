@@ -1,4 +1,6 @@
 // Client-side picture preparation: resize/compress photos, or turn any picture into pixel art.
+import { t } from "./i18n";
+
 export type PicMode = "photo" | "pixel";
 
 function loadImage(file: File): Promise<HTMLImageElement> {
@@ -11,7 +13,7 @@ function loadImage(file: File): Promise<HTMLImageElement> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      fail(new Error("Couldn't read that picture. Try a JPEG or PNG."));
+      fail(new Error(t("Couldn't read that picture. Try a JPEG or PNG.")));
     };
     img.src = url; // <img> applies the photo's rotation (EXIF) for us
   });
@@ -19,7 +21,7 @@ function loadImage(file: File): Promise<HTMLImageElement> {
 
 /** Returns a small JPEG (photo, ≤1280px or `maxSize`) or a tiny posterised PNG (pixel art, ≤40px). */
 export async function prepareImage(file: File, mode: PicMode, maxSize?: number) {
-  if (!file.type.startsWith("image/")) throw new Error("Please choose a picture");
+  if (!file.type.startsWith("image/")) throw new Error(t("Please choose a picture"));
   const img = await loadImage(file);
   const max = mode === "photo" ? (maxSize ?? 1280) : 40;
   const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
@@ -47,7 +49,7 @@ export async function prepareImage(file: File, mode: PicMode, maxSize?: number) 
     ctx.putImageData(data, 0, 0);
   }
   const type = mode === "photo" ? "image/jpeg" : "image/png";
-  const blob = await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("Couldn't process that picture"))), type, 0.82));
+  const blob = await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error(t("Couldn't process that picture")))), type, 0.82));
   return { blob, width: w, height: h };
 }
 

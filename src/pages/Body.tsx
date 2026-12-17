@@ -12,6 +12,7 @@ import { Editor } from "../components/Editor";
 import { ImportHistory } from "../components/ImportHistory";
 import { LogValue } from "../components/QuestRow";
 import { Empty, HelpLink, Panel, Seg } from "../components/ui";
+import { t, tx } from "../i18n";
 import { bodyTrends } from "../insights";
 import { fmt, latest, series, valueOn } from "../util";
 
@@ -56,20 +57,20 @@ export default function Body() {
   return (
     <>
       <div className="page-head">
-        <h1>💗 Body <HelpLink to="body" /></h1>
-        <span className="small ink2">Height {fmt(s.height_m, 2)} m · BMI uses Singapore (Asian) cut-offs</span>
+        <h1>{t("💗 Body")} <HelpLink to="body" /></h1>
+        <span className="small ink2">{t("Height {h} m · BMI uses Singapore (Asian) cut-offs", { h: fmt(s.height_m, 2) })}</span>
       </div>
       <div className="grid3" style={{ marginBottom: 6 }}>
         <Panel className="tight">
           <div className="stat-tile">
-            <span className="label">⚖️ Weight</span>
+            <span className="label">{t("⚖️ Weight")}</span>
             <span className="value">{w ? `${fmt(w.value, 1)} kg` : "–"}</span>
             {w && weekAgo && (
               <span className={`delta ${w.value <= weekAgo.value ? "good" : "bad"}`}>
-                {w.value - weekAgo.value <= 0 ? "▼" : "▲"} {fmt(Math.abs(w.value - weekAgo.value), 1)} kg vs a week ago
+                {t("{arrow} {n} kg vs a week ago", { arrow: w.value - weekAgo.value <= 0 ? "▼" : "▲", n: fmt(Math.abs(w.value - weekAgo.value), 1) })}
               </span>
             )}
-            {target && w && <span className="delta muted">{fmt(Math.max(0, w.value - target), 1)} kg to goal ({target} kg)</span>}
+            {target && w && <span className="delta muted">{t("{n} kg to goal ({target} kg)", { n: fmt(Math.max(0, w.value - target), 1), target })}</span>}
           </div>
         </Panel>
         <Panel className="tight">
@@ -78,22 +79,22 @@ export default function Body() {
             <span className="value">{b ? fmt(b, 1) : "–"}</span>
             {band && (
               <span className={`chip ${band.tone === "good" ? "good" : band.tone === "bad" ? "bad" : "warn"}`} style={{ alignSelf: "flex-start" }}>
-                {band.emoji} {band.label}
+                {band.emoji} {t(band.label)}
               </span>
             )}
-            <span className="delta muted">Healthy: {fmt(hLo, 1)}–{fmt(hHi, 1)} kg</span>
+            <span className="delta muted">{t("Healthy: {lo}–{hi} kg", { lo: fmt(hLo, 1), hi: fmt(hHi, 1) })}</span>
           </div>
         </Panel>
         <Panel className="tight">
           <div className="stat-tile">
-            <span className="label">🍱 Calories {logDate === state.today ? "today" : "yesterday"}</span>
+            <span className="label">🍱 {t("Calories {day}", { day: t(logDate === state.today ? "today" : "yesterday") })}</span>
             <span className="value">{todayCal !== null ? fmt(todayCal) : "–"}</span>
-            {calM?.target && <span className={`delta ${todayCal !== null && todayCal > calM.target ? "bad" : "good"}`}>budget {fmt(calM.target)} kcal</span>}
+            {calM?.target && <span className={`delta ${todayCal !== null && todayCal > calM.target ? "bad" : "good"}`}>{t("budget {n} kcal", { n: fmt(calM.target) })}</span>}
           </div>
         </Panel>
         <Panel className="tight">
           <div className="stat-tile">
-            <span className="label">📉 30-day EMA</span>
+            <span className="label">📉 {t("30-day EMA")}</span>
             <span className="value">{ema30.length ? fmt(ema30[ema30.length - 1]) : "–"}</span>
             {ema30.length > 0 && (
               <span style={{ alignSelf: "flex-start" }}>
@@ -108,34 +109,39 @@ export default function Body() {
       <EmaPlanner budget={calM?.target ?? null} />
 
       <div className="grid2">
-        <Panel title="⚖️ Weight" right={<Seg<Range> options={[{ id: "30", label: "30d" }, { id: "90", label: "90d" }, { id: "365", label: "1y" }, { id: "1826", label: "5y" }, { id: "all", label: "All" }]} value={range} onChange={setRange} />}>
+        <Panel
+          title={t("⚖️ Weight")}
+          right={<Seg<Range> options={[{ id: "30", label: t("30d") }, { id: "90", label: t("90d") }, { id: "365", label: t("1y") }, { id: "1826", label: t("5y") }, { id: "all", label: t("All") }]} value={range} onChange={setRange} />}
+        >
           {wData.length ? (
             <>
               <LineChart
                 data={wData}
                 color="var(--violet)"
                 unit="kg"
-                label="Weight over time"
-                refs={target ? [{ value: target, label: `goal ${target} kg`, color: "var(--good)" }] : []}
-                band={{ from: hLo, to: hHi, color: "var(--mint)", label: "healthy" }}
+                label={t("Weight over time")}
+                refs={target ? [{ value: target, label: t("goal {n} kg", { n: target }), color: "var(--good)" }] : []}
+                band={{ from: hLo, to: hHi, color: "var(--mint)", label: t("healthy") }}
               />
               <div className="legend">
-                <span><i className="line" style={{ background: "var(--violet)" }} /> Weight</span>
-                <span><i style={{ background: "var(--mint)", opacity: 0.4 }} /> Healthy BMI range</span>
-                {target && <span><i className="dash" /> Goal</span>}
+                <span><i className="line" style={{ background: "var(--violet)" }} /> {t("Weight")}</span>
+                <span><i style={{ background: "var(--mint)", opacity: 0.4 }} /> {t("Healthy BMI range")}</span>
+                {target && <span><i className="dash" /> {t("Goal")}</span>}
               </div>
             </>
           ) : (
             <Empty emoji="⚖️">
-              Log your first weigh-in on the Camp page, or{" "}
-              <button className="linkbtn" onClick={() => setImportFor(weightM)}>
-                import your history
-              </button>
-              .
+              {tx("Log your first weigh-in on the Camp page, or {link}.", {
+                link: (
+                  <button className="linkbtn" onClick={() => setImportFor(weightM)}>
+                    {t("import your history")}
+                  </button>
+                ),
+              })}
             </Empty>
           )}
         </Panel>
-        <Panel title="🍱 Calories · last 30 days">
+        <Panel title={t("🍱 Calories · last 30 days")}>
           {cals.length ? (
             <>
               <BarChart
@@ -144,26 +150,26 @@ export default function Body() {
                 end={state.today}
                 unit="kcal"
                 target={calM?.target}
-                label="Daily calories"
+                label={t("Daily calories")}
                 colorOf={(v) => (calM?.target && v > calM.target ? "var(--coral)" : "var(--mint)")}
                 trend={{ data: cals.map((c, i) => ({ date: c.date, value: ema30[i] })), color: "var(--violet)", label: "30EMA" }}
               />
               <div className="legend">
-                <span><i style={{ background: "var(--mint)" }} /> Within budget</span>
-                <span><i style={{ background: "var(--coral)" }} /> Over budget</span>
-                <span><i className="line" style={{ background: "var(--violet)" }} /> 30-day EMA</span>
-                <span><i className="dash" /> Budget</span>
+                <span><i style={{ background: "var(--mint)" }} /> {t("Within budget")}</span>
+                <span><i style={{ background: "var(--coral)" }} /> {t("Over budget")}</span>
+                <span><i className="line" style={{ background: "var(--violet)" }} /> {t("30-day EMA")}</span>
+                <span><i className="dash" /> {t("Budget")}</span>
               </div>
             </>
           ) : (
-            <Empty emoji="🍱">No calories logged yet.</Empty>
+            <Empty emoji="🍱">{t("No calories logged yet.")}</Empty>
           )}
         </Panel>
       </div>
 
       <Trends calories={cals} weights={wSeries} budget={calM?.target ?? null} />
 
-      <Panel title="📈 Trackers" right={<button className="btn sm primary" onClick={() => setEdit({})}>＋ Tracker</button>}>
+      <Panel title={t("📈 Trackers")} right={<button className="btn sm primary" onClick={() => setEdit({})}>{t("＋ Tracker")}</button>}>
         <div className="list">
           {state.metrics
             .filter((m) => m.active)
@@ -178,26 +184,30 @@ export default function Body() {
                     <div className="row" style={{ gap: 4 }}>
                       <b>{m.name}</b>
                       <button className="linkbtn tiny" onClick={() => setTable(table === m.key ? null : m.key)}>
-                        history
+                        {t("history")}
                       </button>
-                      <button className="linkbtn tiny" onClick={() => setEdit(m)} aria-label={`Edit ${m.name}`}>
-                        edit
+                      <button className="linkbtn tiny" onClick={() => setEdit(m)} aria-label={t("Edit {name}", { name: m.name })}>
+                        {t("edit")}
                       </button>
-                      <button className="linkbtn tiny" onClick={() => setImportFor(m)} aria-label={`Import ${m.name} history`}>
-                        import
+                      <button className="linkbtn tiny" onClick={() => setImportFor(m)} aria-label={t("Import {name} history", { name: m.name })}>
+                        {t("import")}
                       </button>
                     </div>
                     <div className="small ink2">
-                      {v !== null ? `${fmt(v, m.decimals)} ${m.unit} ${logDate === state.today ? "today" : "yesterday"}` : last ? `last ${fmt(last.value, m.decimals)} ${m.unit} · ${prettyDate(last.date)}` : "no data yet"}
-                      {m.target !== null && ` · target ${fmt(m.target, m.decimals)}`}
-                      {m.mode === "add" && state.totals[m.key] ? ` · total ${fmt(state.totals[m.key], 0)} ${m.unit}` : ""}
+                      {v !== null
+                        ? t(logDate === state.today ? "{value} today" : "{value} yesterday", { value: `${fmt(v, m.decimals)} ${m.unit}` })
+                        : last
+                          ? t("last {value} · {date}", { value: `${fmt(last.value, m.decimals)} ${m.unit}`, date: prettyDate(last.date) })
+                          : t("no data yet")}
+                      {m.target !== null && ` · ${t("target {n}", { n: fmt(m.target, m.decimals) })}`}
+                      {m.mode === "add" && state.totals[m.key] ? ` · ${t("total {value}", { value: `${fmt(state.totals[m.key], 0)} ${m.unit}` })}` : ""}
                     </div>
                   </div>
                   <span className="hide-sm">
                     <Spark data={xs.slice(-14).map((x) => x.value)} />
                   </span>
                   <button className="btn sm good" onClick={() => setLogFor(m)}>
-                    Log
+                    {t("Log")}
                   </button>
                 </div>
               );
@@ -206,7 +216,7 @@ export default function Body() {
         {table && <HistoryTable metric={state.metrics.find((m) => m.key === table)!} />}
         {state.metrics.some((m) => !m.active) && (
           <details className="fold" style={{ marginTop: 8 }}>
-            <summary className="small">Hidden trackers</summary>
+            <summary className="small">{t("Hidden trackers")}</summary>
             <div className="row wrap">
               {state.metrics
                 .filter((m) => !m.active)
@@ -246,9 +256,9 @@ function HistoryTable({ metric }: { metric: Metric }) {
     <div className="inset" style={{ marginTop: 12 }}>
       <div className="row between">
         <b>
-          {metric.emoji} {metric.name}: last {rows.length} entries
+          {metric.emoji} {t("{name}: last {n} entries", { name: metric.name, n: rows.length })}
         </b>
-        <span className="tiny muted">tap a row to fix it</span>
+        <span className="tiny muted">{t("tap a row to fix it")}</span>
       </div>
       <div className="list" style={{ maxHeight: 320, overflowY: "auto" }}>
         {rows.map((r) => (
@@ -259,7 +269,7 @@ function HistoryTable({ metric }: { metric: Metric }) {
             </span>
           </button>
         ))}
-        {!rows.length && <div className="muted small">No entries yet.</div>}
+        {!rows.length && <div className="muted small">{t("No entries yet.")}</div>}
       </div>
       {fix && <LogValue metric={{ ...metric, mode: "set" }} date={fix} fixedDay onClose={() => setFix(null)} />}
     </div>
@@ -275,17 +285,17 @@ function YearByYear({ data, height }: { data: Pt[]; height: number }) {
   }, [data]);
   if (years.length < 2) return null;
   return (
-    <Panel title="📅 Weight year by year">
+    <Panel title={t("📅 Weight year by year")}>
       <div style={{ overflowX: "auto" }}>
         <table className="mini-table wide">
           <thead>
             <tr>
-              <th>Year</th>
-              <th className="num">Weigh-ins</th>
-              <th className="num">Average</th>
-              <th className="num">Lightest</th>
-              <th className="num">Heaviest</th>
-              <th className="num">Avg BMI</th>
+              <th>{t("Year")}</th>
+              <th className="num">{t("Weigh-ins")}</th>
+              <th className="num">{t("Average")}</th>
+              <th className="num">{t("Lightest")}</th>
+              <th className="num">{t("Heaviest")}</th>
+              <th className="num">{t("Avg BMI")}</th>
             </tr>
           </thead>
           <tbody>
@@ -300,7 +310,7 @@ function YearByYear({ data, height }: { data: Pt[]; height: number }) {
                   <td className="num">{fmt(r.avg, 1)} kg</td>
                   <td className="num">{fmt(r.lo, 1)}</td>
                   <td className="num">{fmt(r.hi, 1)}</td>
-                  <td className="num" title={band.label}>
+                  <td className="num" title={t(band.label)}>
                     {fmt(bmi(r.avg, height), 1)} {band.emoji}
                   </td>
                 </tr>
@@ -318,7 +328,7 @@ function Trends({ calories, weights, budget }: { calories: Pt[]; weights: Pt[]; 
   const { state } = useGame();
   const { lines, take } = bodyTrends({ calories, weights, budget, today: state.today, bands: state.settings.ema_bands });
   return (
-    <Panel title="📊 Trends · past week & month">
+    <Panel title={t("📊 Trends · past week & month")}>
       <ul className="trend-list">
         {lines.map((l) => (
           <li key={l.text} className={`tone-${l.tone}`}>

@@ -1,11 +1,14 @@
 // Small fetch wrapper. Every write sends a custom header (CSRF guard on the server).
+import { t, trServer } from "./i18n";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
     public data: any = null,
   ) {
-    super(message);
+    // the server writes English; show it in the app's language
+    super(trServer(message));
   }
 }
 
@@ -26,7 +29,7 @@ export async function uploadMedia(blob: Blob, width: number, height: number): Pr
     body: blob,
   });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? "Upload failed");
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? t("Upload failed"));
   return data.id as number;
 }
 
@@ -74,10 +77,10 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     // Reads are safe to retry once (flaky mobile networks / cold starts).
     if (method === "GET" && res.status >= 500) res = await new Promise<Response>((ok) => setTimeout(() => ok(send()), 400));
   } catch (e) {
-    if (method !== "GET") throw new ApiError(0, "Network error — check your connection");
+    if (method !== "GET") throw new ApiError(0, t("Network error — check your connection"));
     await new Promise((ok) => setTimeout(ok, 400));
     res = await send().catch(() => {
-      throw new ApiError(0, "Network error — check your connection");
+      throw new ApiError(0, t("Network error — check your connection"));
     });
   }
   // logged out (or the session ended): no game data stays behind on the device
@@ -88,14 +91,14 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   } catch {
     /* empty body */
   }
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data);
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? t("Request failed ({status})", { status: res.status }), data);
   return data as T;
 }
 
 /** Triggers a browser download of a JSON endpoint. */
 export async function download(path: string, filename: string) {
   const res = await fetch(`/api/${path}`, { credentials: "same-origin" });
-  if (!res.ok) throw new ApiError(res.status, "Download failed");
+  if (!res.ok) throw new ApiError(res.status, t("Download failed"));
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

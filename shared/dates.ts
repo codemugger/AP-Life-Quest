@@ -1,4 +1,5 @@
 // Date helpers. All game dates are plain "YYYY-MM-DD" strings in the player's timezone.
+import { locale, N, t } from "./i18n";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -10,7 +11,7 @@ export function dateInTz(instant: Date, tz: string): string {
     month: "2-digit",
     day: "2-digit",
   }).formatToParts(instant);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  const get = (k: string) => parts.find((p) => p.type === k)?.value ?? "00";
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
@@ -21,7 +22,7 @@ export function hourInTz(instant: Date, tz: string): number {
 }
 
 /** Milliseconds a timezone is ahead of UTC at an instant. */
-function tzOffset(t: number, tz: string): number {
+function tzOffset(ms: number, tz: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
     hourCycle: "h23",
@@ -31,9 +32,9 @@ function tzOffset(t: number, tz: string): number {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-  }).formatToParts(new Date(t));
+  }).formatToParts(new Date(ms));
   const get = (k: string) => Number(parts.find((p) => p.type === k)?.value ?? 0);
-  return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second")) - Math.floor(t / 1000) * 1000;
+  return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second")) - Math.floor(ms / 1000) * 1000;
 }
 
 /** The instant a wall-clock time ("HH:MM") happens on a date in a timezone, e.g. 08:00 in Singapore. */
@@ -64,11 +65,15 @@ export function closedThrough(now: Date, tz: string, dayStartHour: number, grace
   return addDays(dateInTz(new Date(now.getTime() - closeOffset(dayStartHour, graceHours)), tz), -1);
 }
 
-/** An instant as a short clock time in a timezone: "4 pm", "12:30 am". */
-export function clockLabel(t: number, tz: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hourCycle: "h12" }).formatToParts(new Date(t));
+/** An instant as a short clock time in a timezone: "4 pm", "12:30 am" / "下午4点", "上午12:30". */
+export function clockLabel(ms: number, tz: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hourCycle: "h12" }).formatToParts(new Date(ms));
   const get = (k: string) => parts.find((p) => p.type === k)?.value ?? "";
-  return `${get("hour")}${get("minute") === "00" ? "" : `:${get("minute")}`} ${get("dayPeriod").toLowerCase()}`;
+  const h = get("hour");
+  const m = get("minute");
+  const pm = get("dayPeriod").toLowerCase() === "pm";
+  if (m === "00") return h === "12" ? t(pm ? "12 pm" : "12 am") : t(pm ? "{h} pm" : "{h} am", { h });
+  return t(pm ? "{h}:{m} pm" : "{h}:{m} am", { h, m });
 }
 
 /** The moment day D closes (ms). */
@@ -107,9 +112,23 @@ export function isDue(days: string, date: string): boolean {
   return (days || "1111111")[weekday(date)] === "1";
 }
 
-export const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const WEEKDAY_SHORT = [N("Mon"), N("Tue"), N("Wed"), N("Thu"), N("Fri"), N("Sat"), N("Sun")];
 
-export function prettyDate(date: string): string {
-  const d = new Date(date + "T00:00:00Z");
-  return d.toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** Short weekday in the app's language: "Mon" / "周一" (0 = Monday). */
+export const weekdayShort = (i: number) => t(WEEKDAY_SHORT[i]);
+
+/** A plain date written in the app's language with Intl options, e.g. { weekday: "short", day: "numeric" }. */
+export function dateText(date: string, opts: Intl.DateTimeFormatOptions): string {
+  return new Date(date + "T00:00:00Z").toLocaleDateString(locale(), { ...opts, timeZone: "UTC" });
 }
+
+/** "17 Dec 2026" / "2026年12月17日" */
+export function prettyDate(date: string): string {
+  return dateText(date, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "Thu, 17 Dec" / "12月17日周四" */
+export const shortDay = (date: string) => dateText(date, { weekday: "short", day: "numeric", month: "short" });
+
+/** "Thu 17" / "17日周四" */
+export const dayOfWeek = (date: string) => dateText(date, { weekday: "short", day: "numeric" });

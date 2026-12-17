@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { prettyDate } from "../../shared/dates";
 import { api, g } from "../api";
+import { t, tx } from "../i18n";
 import { useGame } from "../store";
 import { HelpLink, Panel } from "./ui";
 
@@ -21,8 +22,8 @@ interface Info {
 }
 
 const fromB64u = (s: string) => {
-  const t = s.replace(/-/g, "+").replace(/_/g, "/");
-  return Uint8Array.from(atob(t + "===".slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const b = s.replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(b + "===".slice((b.length + 3) % 4)), (c) => c.charCodeAt(0));
 };
 const toB64u = (b: ArrayBuffer | null) => (b ? btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "");
 
@@ -73,7 +74,11 @@ export function PhoneReminders() {
     try {
       const perm = await Notification.requestPermission();
       if (perm !== "granted")
-        throw new Error(perm === "denied" ? "Notifications are blocked for this app. Allow them in Settings → Notifications on your phone (or the 🔒 in the address bar), then try again." : "Notifications weren't allowed.");
+        throw new Error(
+          perm === "denied"
+            ? t("Notifications are blocked for this app. Allow them in Settings → Notifications on your phone (or the 🔒 in the address bar), then try again.")
+            : t("Notifications weren't allowed."),
+        );
       const reg = await registration();
       let sub = await reg.pushManager.getSubscription();
       // a subscription made with an older server key has to be replaced
@@ -86,7 +91,7 @@ export function PhoneReminders() {
       setHere(sub.endpoint);
       await load();
     } catch (e) {
-      setErr((e as Error).message || "Couldn't turn reminders on");
+      setErr((e as Error).message || t("Couldn't turn reminders on"));
     } finally {
       setWorking(false);
     }
@@ -114,7 +119,7 @@ export function PhoneReminders() {
           <span className="tiny muted"> · {help}</span>
         </span>
       </label>
-      {!!s[k] && <input className="input day-pick" type="time" value={s[k]} onChange={(e) => e.target.value && set({ [k]: e.target.value })} aria-label={`${label} time`} />}
+      {!!s[k] && <input className="input day-pick" type="time" value={s[k]} onChange={(e) => e.target.value && set({ [k]: e.target.value })} aria-label={t("{label} time", { label })} />}
     </div>
   );
 
@@ -122,47 +127,49 @@ export function PhoneReminders() {
     <Panel
       title={
         <>
-          🔔 Phone reminders <HelpLink to="reminders" />
+          {t("🔔 Phone reminders")} <HelpLink to="reminders" />
         </>
       }
       className="span2"
     >
       <p className="small ink2" style={{ marginTop: 0 }}>
-        Real notifications, even when the app is closed. They're for this character ({s.player_name}) and go to every device you turn them on for.
+        {t("Real notifications, even when the app is closed. They're for this character ({name}) and go to every device you turn them on for.", { name: s.player_name })}
       </p>
       {info && !info.ready ? (
-        <div className="alert info">Phone reminders aren't set up on the server yet. (Owner: run <code>npm run push-keys</code>, see the README.)</div>
+        <div className="alert info">{tx("Phone reminders aren't set up on the server yet. (Owner: run {cmd}, see the README.)", { cmd: <code>npm run push-keys</code> })}</div>
       ) : !supported() ? (
         <div className="alert info">
-          {isIos() && !installed()
-            ? "On iPhone, add the app to your Home Screen first (Share → Add to Home Screen), open it from there, and come back here."
-            : "This browser can't show notifications."}
+          {t(
+            isIos() && !installed()
+              ? "On iPhone, add the app to your Home Screen first (Share → Add to Home Screen), open it from there, and come back here."
+              : "This browser can't show notifications.",
+          )}
         </div>
       ) : (
         <div className="row wrap" style={{ marginBottom: 10 }}>
           {mine ? (
-            <span className="chip good">✓ On for this device</span>
+            <span className="chip good">{t("✓ On for this device")}</span>
           ) : (
             <button className="btn primary" disabled={working || busy || !info} onClick={turnOn}>
-              🔔 Turn on for this device
+              {t("🔔 Turn on for this device")}
             </button>
           )}
           {!!info?.devices.length && (
             <button className="btn sm" disabled={busy} onClick={() => act("push/test").catch(() => {})}>
-              Send a test
+              {t("Send a test")}
             </button>
           )}
         </div>
       )}
       {err && <div className="alert">{err}</div>}
       <div className="list">
-        {time("push_morning", "☀️ Morning brief", "what's due, what's late, yesterday's open promises, pick today's", "08:00")}
-        {time("push_evening", "🌙 Evening check", "promises and deadlines still open (only if there are any)", "20:00")}
+        {time("push_morning", t("☀️ Morning brief"), t("what's due, what's late, yesterday's open promises, pick today's"), "08:00")}
+        {time("push_evening", t("🌙 Evening check"), t("promises and deadlines still open (only if there are any)"), "20:00")}
         <div className="li">
           <label className="check grow">
             <input type="checkbox" checked={s.push_notes} onChange={(e) => set({ push_notes: e.target.checked })} />
             <span>
-              ⏰ Note reminders <span className="tiny muted"> · at the time you set on a note</span>
+              {t("⏰ Note reminders")} <span className="tiny muted"> · {t("at the time you set on a note")}</span>
             </span>
           </label>
         </div>
@@ -170,25 +177,26 @@ export function PhoneReminders() {
           <label className="check grow">
             <input type="checkbox" checked={s.push_details} onChange={(e) => set({ push_details: e.target.checked })} />
             <span>
-              👀 Show to-do and note names <span className="tiny muted"> · off = just counts on the lock screen</span>
+              {t("👀 Show to-do and note names")} <span className="tiny muted"> · {t("off = just counts on the lock screen")}</span>
             </span>
           </label>
         </div>
       </div>
       {!!info?.devices.length && (
         <>
-          <h3 className="board-label">Devices</h3>
+          <h3 className="board-label">{t("Devices")}</h3>
           <div className="list">
             {info.devices.map((d) => (
               <div className="li" key={d.id}>
                 <span className="grow">
-                  {d.label ?? "Device"} {d.endpoint === here && <span className="chip">this one</span>}
+                  {d.label ?? t("Device")} {d.endpoint === here && <span className="chip">{t("this one")}</span>}
                   <div className="tiny muted">
-                    added {prettyDate(d.created_at.slice(0, 10))}
-                    {d.last_ok ? ` · last delivered ${prettyDate(d.last_ok.slice(0, 10))}` : ""}
+                    {d.last_ok
+                      ? t("added {date} · last delivered {last}", { date: prettyDate(d.created_at.slice(0, 10)), last: prettyDate(d.last_ok.slice(0, 10)) })
+                      : t("added {date}", { date: prettyDate(d.created_at.slice(0, 10)) })}
                   </div>
                 </span>
-                <button className="btn xs danger" disabled={busy} onClick={() => turnOff(d)} aria-label={`Turn off reminders for ${d.label ?? "device"}`}>
+                <button className="btn xs danger" disabled={busy} onClick={() => turnOff(d)} aria-label={t("Turn off reminders for {name}", { name: d.label ?? t("device") })}>
                   ✕
                 </button>
               </div>
