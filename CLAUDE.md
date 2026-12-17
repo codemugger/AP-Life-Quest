@@ -1,0 +1,189 @@
+# AP Life Quest: working context for Claude
+
+A personal, gamified life-tracker PWA (cozy pixel RPG + a pet called Mochi) that replaced the owner's old
+Excel reward system. Owner: Anson (Singapore). Invite-only: the owner plus people they invite; each
+person has private characters. Used mainly on an iPhone (home-screen PWA) and a Windows laptop.
+
+**Current version: v2.11.0** (Simplified Chinese for Singapore + chat with your pet), shipped 2026-12-17.
+Update this line, "Release history" and "Open items" every time you ship.
+
+## Read these instead of re-exploring
+
+- `README.md` is the user manual and the architecture doc. §1–5 features, §9 updating + DB rules,
+  §12 **where code goes for new things**, §13 security model, §16 commands, §17 **project structure (file map)**.
+  Jump to the section you need instead of reading it all.
+- `src/i18n/README.md`: translation rules and the Singapore Chinese glossary. Read it before adding any screen text.
+- Top of `tests/api-regression.mjs`: how the end-to-end suite runs.
+
+## Stack
+
+- **Server:** Cloudflare Workers + Hono.
+  - Accounts live in D1: users, invites, sessions, the character registry and the Highway. Migrations are in `migrations/`.
+  - Each character is its own SQLite Durable Object (`CharacterDO` in `worker/character.ts`). It migrates itself from `worker/schema/000N_*.sql`, listed in its `SCHEMA` array.
+- **UI:** React 19, Vite 8, TypeScript 7 and hash routing (`#/quests`, …). It's a PWA (`public/sw.js`).
+- **Shared code:** `shared/` holds pure TS used by both the Worker and the UI (rules, dates, health/BMI, EMA, levels, pet grids, themes, fonts, i18n engine).
+- **Tooling:** vitest (`tests/*.test.ts`) and wrangler 4. Free Cloudflare plan only: ≈50 D1 queries per request, 5M rows read per day.
+- **Key entry points:**
+  - `worker/index.ts`: accounts, admin and the proxy to characters.
+  - `worker/game/api.ts`: game routes. The `VERSION` const lives here.
+  - `worker/game.ts`: the engine.
+  - `worker/crud.ts`: whitelisted edits.
+  - `worker/seed.ts`: templates.
+  - `src/main.tsx` → `LangRoot` → `App.tsx`.
+  - `src/store.tsx`: game state; it exposes the *translated* view.
+  - `src/api.ts`: fetch, cache and `ApiError`.
+- **New setting:** add it to the type and defaults in `shared/rules.ts`, the validation in `worker/game/api.ts` (PUT settings), and `parseSettings` in `worker/game.ts`.
+
+## Commands
+
+`npm run dev` (http://localhost:5173) · `npm run typecheck` · `npx vitest run` (96 unit tests) · `npm run build` ·
+`npm run test:api` (≈230 e2e checks, see below) · `npm run deploy` (check → build → D1 migrate → deploy) ·
+`npm run versions` / `npm run rollback`. Full list: README §16.
+
+## Hard rules (never break)
+
+- **Access:** the app stays private to the owner and invited people. Keep the invite-only model, and don't weaken auth, CSRF or the security headers.
+- **Never commit:** `.dev.vars`, `*.xlsx` (the owner's legacy spreadsheets in the repo root), `backups/`, `.env` or any personal health records (weights, BMI). Secrets live only in Cloudflare secrets or `.dev.vars`.
+- **Privacy:** never send the owner's email or personal details to outside services. No work data in the app or the repo.
+- **Database changes are additive only:** add tables or columns with defaults; never drop or rename (keeps code rollback safe).
+  - Character schema files must not INSERT into `settings` unconditionally: migrations run before seeding, and a non-empty settings table means "already created". Guard with `WHERE EXISTS (SELECT 1 FROM settings)`.
+- **The pet's design stays largely the same and very cute.**
+  - Camp decorations sit in the sky or background, or clearly in the foreground. Never put props that seem to float on the grass near the pet, tent or signpost.
+- **Fonts:** Classic (Jersey 10) stays the default.
+- **Translations:** every screen text needs its Chinese translation (`tests/i18n.test.ts` fails otherwise). The server always writes English.
+- **Themes:** every look must keep passing the contrast checks in `tests/themes.test.ts`.
+- No AI calorie features unless asked. Calories are one daily total, logged with one tap.
+
+## How we work (Anson's workflow)
+
+1. One feature per branch from `main` (`feature/…`, `fix/…`). Bump the version in **four** places: `package.json`, `package-lock.json` (root `version`, two spots near the top) and `VERSION` in `worker/game/api.ts`.
+2. User-facing changes also update the README (features + structure) and **both** Guide versions: `src/pages/Guide.tsx` (English) and `src/pages/GuideZh.tsx` (Chinese chapters).
+3. Before handing over, run:
+   - typecheck, `npx vitest run` and `npm run build`;
+   - the e2e suite on the scratch DB;
+   - a visual sweep in English **and** Chinese, phone 390px and desktop 1280px, day and night;
+   - then commit on the branch, push the branch, report, and **wait**.
+4. Anson tests, then says **"merge and ship"**. Only then:
+   ```
+   git checkout main && git pull --ff-only origin main
+   git merge --no-ff -m "Merge <branch>: <summary> (vX.Y.Z)" -m "Co-Authored-By: …" <branch> && git tag -a vX.Y.Z -m "vX.Y.Z: <summary>"
+   npx wrangler whoami        # refreshes the token; skipping it caused transient D1 error 7403 twice
+   npm run deploy             # a transient D1/API error at the migrate step: just retry
+   # verify live: home 200, the entry asset matches dist/, /api/c/x/state without login → 401
+   git push origin main && git push origin vX.Y.Z
+   ```
+   Never use `git merge -F -` with a heredoc: it fails, and a chained tag then lands on the old main.
+   Commit messages end with the Co-Authored-By trailer from the session's attribution instructions.
+5. Anson likes questions with clear options and a "(Recommended)" pick. For graphics, **show visual
+   options first** (a proposal page worked well). Permission to ship without asking was one-off (v2.5, v2.9);
+   the default is to wait for "merge and ship".
+
+## Product decisions so far (stay consistent)
+
+- **Game:**
+  - AP (currency), XP/levels, HP and streaks, with medium penalties: missed dailies cost HP, and at 0 HP the pet faints (lose AP + streak, revive via quests).
+  - The Calorie Court with waiver tickets (×3 tax), a real-life rewards Shop, vouchers with JSON rules (README §12), random crits and chests.
+  - The old Excel balance was not carried over. The owner's original shop items and 15 vouchers are seeded by the owner-only template.
+- **Characters:** templates are Healthy-life starter, Anson's original (owner-only), Blank and Copy. Social features come later, if ever.
+- **To-dos and promises:**
+  - To-dos use an Eisenhower priority. A "Do first" to-do saved with no date gets today's date (`crud.ts`).
+  - **Big 3 / Today's Top N:** promise ≤N to-dos a day; kept = +50% AP & XP, broken = −5 HP.
+  - **Grace hours** = the NEXT day's clock hour the day closes at (0 = midnight, 4 = 4 am).
+- **Body:**
+  - BMI uses Singapore (Asian) cut-offs.
+  - Weight trend bands: week <0.3 kg steady, 0.3–0.7 minor, ≥0.7 sharp. Month: <0.5 steady, 0.5–2 minor, ≥2 sharp. Keep the wording short.
+  - 30-day calorie EMA bands: defaults are in `shared/emaplan.ts`, and the user can edit them (2–10 bands).
+- **Reminders:** real Web Push (morning brief, evening check, note reminders), replacing the earlier "in-app only" choice. Declined for now: focus timer, postponing costs, Camp quick-log EMA preview, chart colour bands.
+- **Notebook:**
+  - Keep-style board plus OneNote-style binder tabs, journal XP and a writing streak.
+  - Tables, sketch pad and voice memos. No Keep import, no locked notes.
+- **Looks:**
+  - Seasonal themes (Original/Spring/Summer/Autumn/Winter/Lunar New Year + Auto), each light and dark. Dark mode can follow a schedule.
+  - Original palettes plus your own colour.
+  - Camp shows a Singapore skyline behind the campsite, with 5 scenes, Singapore festive touches and gentle pet idle moments.
+- **Fonts:**
+  - Choices: Classic (Jersey 10, default), Pixel Smooth, Rounded, Hyperlegible, Phone's own and Handwritten. Titles can be pixel or "same as text".
+  - Rejected as hard to read: Pixelify Sans, DotGothic16, VT323, Handjet, Lexend.
+- **Pets:** hand-drawn evolutions, picked from Shiba, Penguin, Cat, Bear and Red panda (plus blob, bunny and dino).
+- **Language (v2.11):** English or Simplified Chinese written for Singapore readers (万字 = 4D, 多多 = TOTO, 宵夜, 上载, 电邮, 应用 = app). Starter items show in Chinese on screen but are saved in English. The user's own notes and names are never translated.
+- **Pet chat (v2.11):**
+  - 💬 Chat sits beside 🎀 Wardrobe on the Camp stage. The pet answers: body stats (weight, BMI, calories today, 30-day EMA), week/month trends, today's urgent to-dos, a quote of the day, and a random 4D or TOTO quick pick.
+  - Picks use crypto randomness with rejection sampling and add a "play responsibly" line.
+  - Quotes come from 47 classic sayings in `src/quotes.ts`, rotated so each shows once every 47 days.
+
+## i18n in one screen (details: `src/i18n/README.md`)
+
+- **The English text is the key.**
+  - `t("Text {slot}", vars)` handles plain text, `tp(n, one, many)` plurals, and `tx()` rich text with React parts.
+  - `N()` marks module-level labels, which are translated where shown.
+  - `st()` translates starter content.
+  - `trServer()` translates sentences the server wrote: exact matches, then `{slot}` patterns sorted by fixed-text length. Pet and player names stay raw.
+- **Dictionaries:** `src/i18n/zh/{core,shared,app,camp,pet,notes,body,shop,guide,starter,server}.ts`. They're a lazy chunk, loaded only when Chinese is chosen.
+- **The language setting** is the character setting `lang` (`en` | `zh`), cached in localStorage `aplq-lang`.
+  - `LangRoot` remounts the app when it changes.
+  - `localizeState()` translates the GameState view once. It deliberately leaves shop `category` and `unit` raw, because vouchers compare them.
+- **The Worker never loads a dictionary.** The only exception is the small EN/ZH table in `worker/push.ts`, which is chosen by `lang`.
+- **Chinese fonts:** the pixel fonts have no Chinese.
+  - `src/fonts.css` adds the phone's own Chinese font to the "Quest" family.
+  - It also adds a bold, scaled "Quest CJK Title" face that every title stack in `shared/fonts.ts` lists.
+
+## Non-obvious code facts
+
+- Quest ids are `INTEGER PRIMARY KEY`, so they get reused. Deleting a quest forever moves its log/promise/ledger refs to a negative id (`RETIRE_QUEST` in crud).
+- D1 returns BLOB columns as number arrays: convert with `Uint8Array.from` (see `worker/highway.ts`).
+- The Miniflare dev proxy on Windows breaks the next request if a POST body is left unread. The middleware drains bodies; keep that.
+- After any `vite build`, `.wrangler/deploy/config.json` redirects wrangler to the built config. Stale builds can carry an old database id.
+- Tiptap under React StrictMode re-creates the editor, so components using `useEditorState` are keyed per editor instance (NoteEditor.tsx).
+- Highway logos: Google s2 gives a generic G for Gmail/Calendar. gstatic faviconV2 with the full URL works; DuckDuckGo ip3 works best for Outlook.
+- Durable Object SQLite caps compound SELECTs, so avoid big `UNION ALL` queries.
+- API responses wrap results: in tests, use `.data.data.id`.
+- Per-character limit: 120 writes a minute. The e2e harness retries on 429.
+- All local requests share the IP "local", so keep deliberate wrong-password checks under the per-IP limit of 10.
+- The service worker registers only in production builds. To test it: `npm run build`, then `vite preview` with `APLQ_STATE` set.
+
+## This PC (Windows) and tooling gotchas
+
+- **Shells:** PowerShell 5.1 is primary, and Git Bash is also available. There is **no `gh` CLI**.
+- **Background vite server:** while one runs from PowerShell, do NOT run any Bash command, and do NOT `Set-Location` outside the project. Either kills it (exit code 9). Run outside scripts by full path.
+  - Stopping the task can leave node/workerd alive and holding `.wrangler/state`. Check port 5173, and stop those processes by PID (only the ones you started).
+  - If Anson's own dev server holds 5173, don't kill it: use a git worktree on port 5174 and set `AP_URL` for the tests.
+- **e2e tests:** ALWAYS use the scratch DB, never `.wrangler/state` (the owner's local data). Without it, the suite's v1-import writes test rows into the owner's DB. Set the variable **in the same PowerShell call** as each command:
+  ```
+  # fresh scratch DB (server stopped):  remove .wrangler/e2e-state, then
+  npx wrangler d1 migrations apply ap-life-quest-db --local --persist-to .wrangler/e2e-state
+  $env:APLQ_STATE=".wrangler/e2e-state"; npm run dev -- --port 5173 --strictPort      # background
+  $env:APLQ_STATE=".wrangler/e2e-state"; npm run test:api
+  ```
+  The suite needs a fresh DB each run, claims the owner (`anson` / `owner-password-123`, dev only) and ends with 2FA off.
+- **Visual sweep:** `.claude/tools/ui-sweep.cjs` (see its header) needs playwright-core installed in a scratch folder plus Microsoft Edge (`channel: "msedge"`). Run it after `test:api` on the same scratch server. It reports leftover English, unfilled `{slots}`, sideways overflow and console errors, and saves screenshots.
+- **Run Playwright from PowerShell.** Edge failed to launch from Bash once and took the dev server down with it.
+- **Web Push test:** `launchPersistentContext(dir, { channel: "msedge" })` + `grantPermissions(["notifications"])`, then check `registration.getNotifications()`. Normal contexts are incognito and have no Push API.
+- **Playwright and ProseMirror:** Playwright types faster than ProseMirror syncs its selection, so add small waits.
+- **File encoding:** never edit files through PowerShell `Get-Content`/`Set-Content` (Windows-1252 garbles emoji; utf8 adds a BOM). Use the Edit/Write tools.
+- **Bash heredocs** can drop backslashes, so write scripts that contain regexes with the Write tool.
+- **Excel exports:** check them with `py` + openpyxl (user site-packages, so not `py -I`).
+- **Push keys:** `npm run push-keys` writes Cloudflare secrets. Claude's auto mode blocks that, so the owner must run it.
+
+## Release history
+
+| Version | Date | What |
+|---|---|---|
+| v1.0.0 | 2026-10-20 | First deploy: single-player game |
+| v2.0 | 2026-10-20 | Accounts, invites, characters (Durable Objects), templates |
+| v2.1.0 | 2026-10-21 | Notebook & journal (TipTap) |
+| v2.2.0 | 2026-10-22 | To-do priorities (Eisenhower) |
+| v2.3.0 | 2026-10-28 | Repeats/schedules, Excel/CSV export, Guide, service worker cache |
+| v2.4.0 | 2026-10-30 | 🛣️ Highway launcher |
+| v2.5.0 | 2026-11-05 | Big 3 promises, Web Push reminders, evolving pets, history import |
+| v2.6.0 | 2026-11-09 | Top-N promise slots, grace hours as clock time, Highway drag, Body Trends |
+| v2.7.0 | 2026-11-18 | Seasonal looks + palettes |
+| v2.8.0 / v2.8.1 | 2026-11-20 / 23 | Dark schedule, Singapore skyline scenes, pet idle; Camp polish |
+| v2.9.0 | 2026-11-25 | Choosable app fonts |
+| v2.10.0 | 2026-12-14 | 30-day EMA planner + custom EMA bands |
+| v2.11.0 | 2026-12-17 | Simplified Chinese (Singapore) + pet chat |
+
+## Open items
+
+- Live phone reminders need the owner to run `npm run push-keys` once (still pending).
+- README §16 still says "198 end-to-end API checks" (it's ≈230 now).
+- No feature is queued: ask Anson what's next.
