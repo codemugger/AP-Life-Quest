@@ -445,6 +445,15 @@ for (const [why, bad] of [
 ok((await state()).settings.ema_bands.length === 3, "…and a rejected save changes nothing");
 await put({ ema_bands: bandsNow });
 ok((await state()).settings.ema_bands[3].name === "Very Unhealthy", "the 6 bands can be put back");
+// language (Settings → 🌐 Language · 语言)
+ok((await state()).settings.lang === "en", "characters start in English");
+ok((await put({ lang: "zh" })).status === 200 && (await state()).settings.lang === "zh", "Chinese can be chosen");
+ok((await put({ lang: "fr" })).status === 400 && (await put({ lang: "" })).status === 400 && (await put({ lang: 1 })).status === 400, "unknown languages are rejected");
+const zhState = await state();
+ok(zhState.settings.lang === "zh" && zhState.quests.some((q) => q.title === "Morning weigh-in"), "…and the save itself stays English (starter items are translated on screen only)");
+const zhErr = await put({ font: "comic-sans" });
+ok(zhErr.status === 400 && /^[\x20-\x7e]+$/.test(zhErr.data.error ?? ""), "the server still writes English messages (the app translates them)");
+ok((await put({ lang: "en" })).status === 200 && (await state()).settings.lang === "en", "…and back to English");
 ok((await put({ hat: "beanie", face: "glasses", scene: "beach" })).status === 200, "free hat/face/scene work");
 // (chests can drop locked items early, so pick ones this character hasn't won)
 const owned = (await state()).settings.hats;

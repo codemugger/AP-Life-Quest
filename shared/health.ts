@@ -1,4 +1,5 @@
 // BMI (Singapore HPB / Asian cut-offs) and moving averages.
+import { N } from "./i18n";
 
 export function bmi(weightKg: number, heightM: number): number {
   return heightM > 0 ? weightKg / (heightM * heightM) : 0;
@@ -7,10 +8,10 @@ export function bmi(weightKg: number, heightM: number): number {
 export type Tone = "good" | "warn" | "bad";
 
 export function bmiBand(b: number): { label: string; emoji: string; tone: Tone } {
-  if (b < 18.5) return { label: "Underweight", emoji: "😑", tone: "warn" };
-  if (b < 23) return { label: "Healthy", emoji: "😉", tone: "good" };
-  if (b < 27.5) return { label: "Overweight · moderate risk", emoji: "🙁", tone: "warn" };
-  return { label: "Obese · high risk", emoji: "😨", tone: "bad" };
+  if (b < 18.5) return { label: N("Underweight"), emoji: "😑", tone: "warn" };
+  if (b < 23) return { label: N("Healthy"), emoji: "😉", tone: "good" };
+  if (b < 27.5) return { label: N("Overweight · moderate risk"), emoji: "🙁", tone: "warn" };
+  return { label: N("Obese · high risk"), emoji: "😨", tone: "bad" };
 }
 
 /** Weight range (kg) that is "Healthy" for a height. */

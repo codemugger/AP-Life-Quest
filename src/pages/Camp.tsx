@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { daysBetween, prettyDate } from "../../shared/dates";
 import { useGame } from "../store";
-import { Chest, Coin } from "../sprites";
+import { t, tp } from "../i18n";
+import { Chest, Coin, rarityName } from "../sprites";
 import { PetStage } from "../components/Hud";
 import { LogValue, QuestRow } from "../components/QuestRow";
 import { IconOrEmoji, MediaImg } from "../components/Media";
@@ -41,7 +42,9 @@ export default function Camp() {
               </div>
             </div>
             <div className="row" style={{ gap: 6 }}>
-              <span className="chip warn" title="Streak">🔥 {p.streak} day{p.streak === 1 ? "" : "s"}</span>
+              <span className="chip warn" title={t("Streak")}>
+                {tp(p.streak, "🔥 {n} day", "🔥 {n} days")}
+              </span>
               {p.mult !== 1 && <span className="chip ap">×{p.mult.toFixed(2)} AP</span>}
             </div>
           </div>
@@ -54,7 +57,7 @@ export default function Camp() {
             </div>
             <Bar value={p.hp} max={p.max_hp} kind="hp" label="HP" />
             <div className="bar-label" style={{ marginTop: 8 }}>
-              <span>⭐ XP to Lv {p.level + 1}</span>
+              <span>{t("⭐ XP to Lv {n}", { n: p.level + 1 })}</span>
               <span className="num">
                 {p.into}/{p.needed}
               </span>
@@ -65,7 +68,7 @@ export default function Camp() {
             <span className="coin-count" style={{ fontSize: 14 }}>
               <Coin scale={3} /> {fmtAP(p.ap)} AP
             </span>
-            <span className="small ink2">+{fmtAP(p.earned_today)} AP today</span>
+            <span className="small ink2">{t("+{ap} AP today", { ap: fmtAP(p.earned_today) })}</span>
           </div>
         </Panel>
         <HighwayStrip />
@@ -77,9 +80,9 @@ export default function Camp() {
         <Big3Panel />
         {state.editable.length > 1 && (
           <div className="row between" style={{ margin: "0 4px 10px" }}>
-            <span className="small ink2">Logging for</span>
+            <span className="small ink2">{t("Logging for")}</span>
             <Seg
-              options={state.editable.map((d) => ({ id: d, label: d === state.today ? "Today" : "Yesterday" }))}
+              options={state.editable.map((d) => ({ id: d, label: t(d === state.today ? "Today" : "Yesterday") }))}
               value={logDate}
               onChange={setLogDate}
             />
@@ -89,12 +92,12 @@ export default function Camp() {
         <Panel
           title={
             <>
-              ⚔️ Daily quests <HelpLink to="start" />
+              {t("⚔️ Daily quests")} <HelpLink to="start" />
             </>
           }
           right={<span className="chip">{doneCount}/{dailies.length}</span>}
         >
-          {rest && <div className="alert info">🏖️ Rest day: no penalties today, streak frozen.</div>}
+          {rest && <div className="alert info">{t("🏖️ Rest day: no penalties today, streak frozen.")}</div>}
           <div style={{ margin: "0 2px 12px" }}>
             <Bar value={doneCount} max={Math.max(1, dailies.length)} kind="good" thin />
           </div>
@@ -102,16 +105,16 @@ export default function Camp() {
             {dailies.map((q) => (
               <QuestRow key={q.id} q={q} date={logDate} />
             ))}
-            {!dailies.length && <div className="empty">No dailies today. Add some in Quests!</div>}
+            {!dailies.length && <div className="empty">{t("No dailies today. Add some in Quests!")}</div>}
           </div>
           <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
             {state.quests.some((q) => q.metric_key === "journal" && q.active) && (
               <a className="linkbtn" href="#/notes/journal">
-                ✍️ Write today's journal
+                {t("✍️ Write today's journal")}
               </a>
             )}
             <a className="linkbtn" href="#/quests">
-              All quests →
+              {t("All quests →")}
             </a>
           </div>
         </Panel>
@@ -120,16 +123,19 @@ export default function Camp() {
 
       {(upcoming.length > 0 || sprints.length > 0) && (
         <div className="span2">
-          <Panel title="🗺️ On the horizon" right={<a className="linkbtn" href="#/journey">Journey →</a>}>
+          <Panel title={t("🗺️ On the horizon")} right={<a className="linkbtn" href="#/journey">{t("Journey →")}</a>}>
             <div className="list">
               {sprints.map((sp) => {
-                const total = sp.tasks.reduce((a, t) => a + t.dmg, 0);
-                const dealt = sp.tasks.filter((t) => t.done_at).reduce((a, t) => a + t.dmg, 0);
+                const total = sp.tasks.reduce((a, task) => a + task.dmg, 0);
+                const dealt = sp.tasks.filter((task) => task.done_at).reduce((a, task) => a + task.dmg, 0);
                 return (
                   <div className="li" key={`s${sp.id}`}>
                     <span style={{ fontSize: 28 }}>{sp.boss_emoji}</span>
                     <div className="grow">
-                      <b>{sp.boss}</b> <span className="small muted">· {sp.title} · ends {relDay(sp.end_date, state.today)}</span>
+                      <b>{sp.boss}</b>{" "}
+                      <span className="small muted">
+                        · {sp.title} · {t("ends {when}", { when: relDay(sp.end_date, state.today) })}
+                      </span>
                       <Bar value={total - dealt} max={Math.max(1, total)} kind="bad" thin />
                     </div>
                   </div>
@@ -141,7 +147,7 @@ export default function Camp() {
                   <div className="grow">
                     <b>{e.title}</b>
                   </div>
-                  <span className="countdown">{e.date <= state.today ? "NOW!" : `${daysBetween(state.today, e.date)}d`}</span>
+                  <span className="countdown">{e.date <= state.today ? t("NOW!") : t("{n}d", { n: daysBetween(state.today, e.date) })}</span>
                 </div>
               ))}
             </div>
@@ -166,13 +172,13 @@ function Todos() {
     <Panel
       title={
         <>
-          📋 To-do list <HelpLink to="todos" />
+          {t("📋 To-do list")} <HelpLink to="todos" />
         </>
       }
       right={
         <span className="row" style={{ gap: 4 }}>
-          {overdue > 0 && <span className="chip bad">⏰ {overdue} late</span>}
-          <span className="chip">{open.length} open</span>
+          {overdue > 0 && <span className="chip bad">{t("⏰ {n} late", { n: overdue })}</span>}
+          <span className="chip">{t("{n} open", { n: open.length })}</span>
         </span>
       }
     >
@@ -183,14 +189,16 @@ function Todos() {
         {doneToday.map((q) => (
           <QuestRow key={q.id} q={q} date={logDate} />
         ))}
-        {!open.length && !doneToday.length && <div className="empty">No to-dos. Add one when something needs doing: 🔥 urgent ones cost HP if you miss the deadline.</div>}
+        {!open.length && !doneToday.length && (
+          <div className="empty">{t("No to-dos. Add one when something needs doing: 🔥 urgent ones cost HP if you miss the deadline.")}</div>
+        )}
       </div>
       <div className="row between" style={{ marginTop: 8 }}>
         <button className="btn sm" onClick={() => setEdit({ type: "todo" })}>
-          ＋ To-do
+          {t("＋ To-do")}
         </button>
         <a className="linkbtn" href="#/quests/todo">
-          {open.length > SHOW ? `All ${open.length} to-dos →` : "Priority matrix →"}
+          {open.length > SHOW ? t("All {n} to-dos →", { n: open.length }) : t("Priority matrix →")}
         </a>
       </div>
       {edit && <Editor entity="quests" row={edit as Record<string, unknown>} onClose={() => setEdit(null)} />}
@@ -204,7 +212,7 @@ function PinnedNotes() {
   const pins = state.notes.filter((n) => n.pin_today && !n.archived);
   if (!pins.length) return null;
   return (
-    <Panel title="📌 Pinned notes" right={<a className="linkbtn" href="#/notes">Notebook →</a>}>
+    <Panel title={t("📌 Pinned notes")} right={<a className="linkbtn" href="#/notes">{t("Notebook →")}</a>}>
       <div className="camp-notes">
         {pins.map((n) => (
           <a key={n.id} href={`#/notes/${n.id}`} className={`note-card mini nc-${n.color ?? "none"} paper-${n.paper}`}>
@@ -233,18 +241,18 @@ function Alerts() {
         <div className="alert violet" key={`r${n.id}`}>
           <span className="big">⏰</span>
           <div className="grow">
-            <b>{n.title || "Note reminder"}</b>
+            <b>{n.title || t("Note reminder")}</b>
             <div className="small">
               {reminderLabel(n.remind_at!)}
-              {n.remind_repeat ? " · repeats" : ""}
+              {n.remind_repeat ? ` · ${t("repeats")}` : ""}
             </div>
           </div>
           <a className="btn sm" href={`#/notes/${n.id}`}>
-            Open
+            {t("Open")}
           </a>
           <button
             className="btn sm good"
-            aria-label="Mark reminder done"
+            aria-label={t("Mark reminder done")}
             onClick={() =>
               notesApi
                 .write(`notes/${n.id}/remind-done`)
@@ -260,9 +268,13 @@ function Alerts() {
         <div className="alert">
           <span className="big">😵</span>
           <div className="grow">
-            <b>{state.settings.pet_name} has fainted.</b>
+            <b>{t("{name} has fainted.", { name: state.settings.pet_name })}</b>
             <div className="small">
-              Complete {state.settings.revive_quests - p.revive_progress} more quest(s) to revive. Quests pay half until then.
+              {tp(
+                state.settings.revive_quests - p.revive_progress,
+                "Complete {n} more quest to revive. Quests pay half until then.",
+                "Complete {n} more quests to revive. Quests pay half until then.",
+              )}
             </div>
           </div>
         </div>
@@ -273,19 +285,19 @@ function Alerts() {
           <div className="alert" key={o.id}>
             <span className="big">⚖️</span>
             <div className="grow">
-              <b>Calorie Court</b>
+              <b>{t("Calorie Court")}</b>
               <div className="small">
-                {fmt(o.value)} kcal on {relDay(o.date, state.today)} requires {item?.emoji} {item?.name}.
+                {t("{kcal} kcal on {day} requires {item}.", { kcal: fmt(o.value), day: relDay(o.date, state.today), item: item ? `${item.emoji} ${item.name}` : "" })}
               </div>
             </div>
             <a className="btn sm primary" href="#/shop/court">
-              Settle
+              {t("Settle")}
             </a>
           </div>
         );
       })}
       {state.chests.length > 0 && (
-        <Panel title={`🎁 Chests (${state.chests.length})`}>
+        <Panel title={t("🎁 Chests ({n})", { n: state.chests.length })}>
           <div className="row wrap" style={{ gap: 14 }}>
             {state.chests.slice(0, 6).map((c) => (
               <button
@@ -294,17 +306,17 @@ function Alerts() {
                 disabled={busy}
                 onClick={() => act(`chests/${c.id}/open`).catch(() => {})}
                 style={{ background: "none", border: 0, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
-                aria-label={`Open ${c.rarity} chest`}
+                aria-label={t("Open {rarity} chest", { rarity: rarityName(c.rarity) })}
               >
                 <span className="wobble glow" style={{ display: "inline-block" }}>
                   <Chest rarity={c.rarity} scale={5} />
                 </span>
-                <span className="rarity-tag">{c.rarity}</span>
+                <span className="rarity-tag">{rarityName(c.rarity)}</span>
               </button>
             ))}
           </div>
           <p className="small muted" style={{ marginBottom: 0 }}>
-            Tap to open!
+            {t("Tap to open!")}
           </p>
         </Panel>
       )}
@@ -325,7 +337,7 @@ function QuickLog() {
     <Panel
       title={
         <>
-          📝 Quick log <HelpLink to="trackers" />
+          {t("📝 Quick log")} <HelpLink to="trackers" />
         </>
       }
       right={
@@ -336,9 +348,9 @@ function QuickLog() {
             max={state.today}
             value={date}
             onChange={(e) => e.target.value && e.target.value <= state.today && setDay(e.target.value === logDate ? null : e.target.value)}
-            aria-label="Day to log for"
+            aria-label={t("Day to log for")}
           />
-          <button className="btn xs" onClick={() => setChoose(true)} aria-label="Choose what's in the Quick log" title="Choose trackers">
+          <button className="btn xs" onClick={() => setChoose(true)} aria-label={t("Choose what's in the Quick log")} title={t("Choose trackers")}>
             ⚙
           </button>
         </span>
@@ -346,9 +358,9 @@ function QuickLog() {
     >
       {date <= state.closed && (
         <div className="alert info small">
-          📜 {prettyDate(date)} is closed: values go into your history and charts (no quests or AP).{" "}
+          {t("📜 {date} is closed: values go into your history and charts (no quests or AP).", { date: prettyDate(date) })}{" "}
           <button className="linkbtn" onClick={() => setDay(null)}>
-            Back to {logDate === state.today ? "today" : "yesterday"}
+            {t(logDate === state.today ? "Back to today" : "Back to yesterday")}
           </button>
         </div>
       )}
@@ -364,9 +376,9 @@ function QuickLog() {
         )}
         {!shown.length && (
           <div className="empty">
-            Nothing here yet.{" "}
+            {t("Nothing here yet.")}{" "}
             <button className="linkbtn" onClick={() => setChoose(true)}>
-              Choose trackers
+              {t("Choose trackers")}
             </button>
           </div>
         )}
@@ -399,20 +411,26 @@ function SetRow({ m, date }: { m: Metric; date: string }) {
           type="number"
           inputMode={m.decimals ? "decimal" : "numeric"}
           step="any"
-          placeholder={cur !== null ? `${fmt(cur, m.decimals)} ${m.unit} logged — type to change` : `${m.name}${m.unit ? ` (${m.unit})` : ""}`}
+          placeholder={
+            cur !== null
+              ? t("{value} {unit} logged — type to change", { value: fmt(cur, m.decimals), unit: m.unit })
+              : m.unit
+                ? t("{name} ({unit})", { name: m.name, unit: m.unit })
+                : m.name
+          }
           value={v}
           onChange={(e) => setV(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && save()}
-          aria-label={`${m.name}${m.unit ? ` in ${m.unit}` : ""}`}
+          aria-label={m.unit ? t("{name} in {unit}", { name: m.name, unit: m.unit }) : m.name}
         />
         <button className="btn good" onClick={save} disabled={!v || busy}>
-          Save
+          {t("Save")}
         </button>
       </div>
       {budget > 0 && (
         <div style={{ marginLeft: 38, marginTop: 6 }}>
           <div className="bar-label">
-            <span>{cur === null ? "not logged yet" : cur <= budget ? "within budget 🥗" : `${fmt(cur - budget)} over budget`}</span>
+            <span>{cur === null ? t("not logged yet") : cur <= budget ? t("within budget 🥗") : t("{n} over budget", { n: fmt(cur - budget) })}</span>
             <span className="num">
               {fmt(cur ?? 0)}/{fmt(budget)}
             </span>
@@ -444,7 +462,7 @@ function AddRow({ m, date }: { m: Metric; date: string }) {
           +{n}
         </button>
       ))}
-      <button className="btn sm" onClick={() => setCustom(true)} aria-label={`Custom ${m.name} amount`}>
+      <button className="btn sm" onClick={() => setCustom(true)} aria-label={t("Custom {name} amount", { name: m.name })}>
         …
       </button>
       {custom && <LogValue metric={m} date={date} onClose={() => setCustom(false)} />}
@@ -485,15 +503,15 @@ function QuickLogPicker({ onClose }: { onClose: () => void }) {
         <span>
           {m.name}
           {m.unit && <span className="tiny muted"> · {m.unit}</span>}
-          {!m.active && <span className="tiny muted"> · hidden tracker</span>}
+          {!m.active && <span className="tiny muted"> · {t("hidden tracker")}</span>}
         </span>
       </label>
       {on && (
         <span className="row" style={{ gap: 2 }}>
-          <button className="btn xs" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${m.name} up`}>
+          <button className="btn xs" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("Move {name} up", { name: m.name })}>
             ▲
           </button>
-          <button className="btn xs" disabled={i === keys.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${m.name} down`}>
+          <button className="btn xs" disabled={i === keys.length - 1} onClick={() => move(i, 1)} aria-label={t("Move {name} down", { name: m.name })}>
             ▼
           </button>
         </span>
@@ -502,21 +520,21 @@ function QuickLogPicker({ onClose }: { onClose: () => void }) {
   );
   return (
     <Modal
-      title="📝 What's in the Quick log?"
+      title={t("📝 What's in the Quick log?")}
       onClose={onClose}
       actions={
         <>
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button className="btn primary" disabled={busy} onClick={save}>
-            Save
+            {t("Save")}
           </button>
         </>
       }
     >
       <p className="small ink2" style={{ marginTop: 0 }}>
-        Ticked trackers show on Camp, in this order. Make new trackers on the Body page.
+        {t("Ticked trackers show on Camp, in this order. Make new trackers on the Body page.")}
       </p>
       <div className="list">
         {keys.map((k, i) => (byKey.get(k) ? row(byKey.get(k)!, true, i) : null))}
@@ -532,8 +550,8 @@ function FastTimer() {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!start) return;
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
   }, [start]);
   const total = state.totals.fasting ?? 0;
   const hrs = start ? (Date.now() - start) / 3_600_000 : 0;
@@ -543,21 +561,23 @@ function FastTimer() {
       <div className="row wrap">
         <span style={{ fontSize: 22, width: 30 }}>⏳</span>
         <span className="grow">
-          <b>Fasting</b>{" "}
-          <span className="small ink2">{start ? `${Math.floor(hrs)}h ${Math.floor((hrs % 1) * 60)}m` : `${fmt(total, 0)}h lifetime`}</span>
+          <b>{t("Fasting")}</b>{" "}
+          <span className="small ink2">
+            {start ? t("{h}h {m}m", { h: Math.floor(hrs), m: Math.floor((hrs % 1) * 60) }) : t("{n}h lifetime", { n: fmt(total, 0) })}
+          </span>
         </span>
         {start ? (
           <>
-            <button className="btn sm" disabled={busy} onClick={() => confirm("Cancel this fast without logging it?") && act("fast/stop", { cancel: true }).catch(() => {})}>
+            <button className="btn sm" disabled={busy} onClick={() => confirm(t("Cancel this fast without logging it?")) && act("fast/stop", { cancel: true }).catch(() => {})}>
               ✕
             </button>
             <button className="btn sm gold" disabled={busy} onClick={() => act("fast/stop").catch(() => {})}>
-              End fast
+              {t("End fast")}
             </button>
           </>
         ) : (
           <button className="btn sm violet" disabled={busy} onClick={() => act("fast/start").catch(() => {})}>
-            Start fast
+            {t("Start fast")}
           </button>
         )}
       </div>

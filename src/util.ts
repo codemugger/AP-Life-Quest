@@ -1,5 +1,6 @@
 // UI helpers: formatting, lookups and pet mood/speech.
 import { daysBetween, hourInTz, weekStart } from "../shared/dates";
+import { N, t, tp } from "./i18n";
 import { questDue } from "../shared/schedule";
 import { lightMode } from "../shared/themes";
 import type { GameState, Quest } from "../shared/types";
@@ -14,10 +15,10 @@ export const fmtAP = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(Math.round(
 
 export function relDay(date: string, today: string) {
   const n = daysBetween(today, date);
-  if (n === 0) return "today";
-  if (n === 1) return "tomorrow";
-  if (n === -1) return "yesterday";
-  return n > 0 ? `in ${n} days` : `${-n} days ago`;
+  if (n === 0) return t("today");
+  if (n === 1) return t("tomorrow");
+  if (n === -1) return t("yesterday");
+  return n > 0 ? t("in {n} days", { n }) : t("{n} days ago", { n: -n });
 }
 
 export function valueOn(s: GameState, key: string, date: string) {
@@ -80,32 +81,33 @@ export function petMood(s: GameState): Mood {
 }
 
 const IDLE = [
-  "Let's do one quest together!",
-  "Small steps, big levels. ✨",
-  "I believe in you!",
-  "Drink some water~ 💧",
-  "Every log makes me stronger!",
-  "You + me = unstoppable.",
-  "Shall we check today's quests?",
+  N("Let's do one quest together!"),
+  N("Small steps, big levels. ✨"),
+  N("I believe in you!"),
+  N("Drink some water~ 💧"),
+  N("Every log makes me stronger!"),
+  N("You + me = unstoppable."),
+  N("Shall we check today's quests?"),
 ];
 
 export function petLine(s: GameState): string {
   const p = s.player;
-  const name = s.settings.player_name || "hero";
-  if (p.fainted) return `I fainted… finish ${Math.max(0, s.settings.revive_quests - p.revive_progress)} more quest(s) to revive me 🥺`;
-  if (s.obligations.length) return "Uh oh… the Calorie Court wants to see you. ⚖️";
-  if (s.chests.length) return `There's a chest! Open it, open it! 🎁`;
+  const name = s.settings.player_name || t("hero");
+  if (p.fainted)
+    return tp(Math.max(0, s.settings.revive_quests - p.revive_progress), "I fainted… finish {n} more quest to revive me 🥺", "I fainted… finish {n} more quests to revive me 🥺");
+  if (s.obligations.length) return t("Uh oh… the Calorie Court wants to see you. ⚖️");
+  if (s.chests.length) return t("There's a chest! Open it, open it! 🎁");
   const h = localHour(s);
-  if (h >= 1 && h < 6) return "Zzz… (it's late, go to sleep!)";
+  if (h >= 1 && h < 6) return t("Zzz… (it's late, go to sleep!)");
   const due = dailiesFor(s, s.today);
   const done = due.filter((q) => doneOn(s, q.id, s.today).length);
-  if (due.length && done.length === due.length) return `Perfect day, ${name}! You're amazing 🌟`;
-  if (valueOn(s, "weight", s.today) === null && h >= 6 && h < 11) return "Good morning! Hop on the scale? ⚖️";
-  if (valueOn(s, "calories", s.today) === null && h >= 20) return "Did we log calories today? 🍱";
-  if (p.hp < 35) return "I'm feeling weak… a quest or a potion would help 🧪";
-  if (p.streak >= 3) return `🔥 ${p.streak}-day streak! Don't break it!`;
+  if (due.length && done.length === due.length) return t("Perfect day, {name}! You're amazing 🌟", { name });
+  if (valueOn(s, "weight", s.today) === null && h >= 6 && h < 11) return t("Good morning! Hop on the scale? ⚖️");
+  if (valueOn(s, "calories", s.today) === null && h >= 20) return t("Did we log calories today? 🍱");
+  if (p.hp < 35) return t("I'm feeling weak… a quest or a potion would help 🧪");
+  if (p.streak >= 3) return t("🔥 {n}-day streak! Don't break it!", { n: p.streak });
   const seed = new Date().getHours() + new Date().getDate();
-  return IDLE[seed % IDLE.length];
+  return t(IDLE[seed % IDLE.length]);
 }
 
 export const EMOJI_SUGGEST = [

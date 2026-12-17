@@ -1,6 +1,7 @@
 // Account-level state: who you are, your characters, templates.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, readCache, writeCache } from "./api";
+import { t } from "./i18n";
 
 export interface PublicUser {
   id: number;
@@ -86,10 +87,10 @@ export function AccountProvider({ children, onLoggedOut, loading }: { children: 
       <div className="login-wrap">
         <div className="panel login">
           <div style={{ fontSize: 40 }}>📡</div>
-          <h1>Connection lost</h1>
+          <h1>{t("Connection lost")}</h1>
           <p className="muted">{error}</p>
           <button className="btn primary" onClick={() => void refresh()}>
-            Try again
+            {t("Try again")}
           </button>
         </div>
       </div>

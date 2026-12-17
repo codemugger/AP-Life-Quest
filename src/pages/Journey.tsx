@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { daysBetween, prettyDate } from "../../shared/dates";
 import type { Goal, LifeEvent, Sprint } from "../../shared/types";
+import { t, tp } from "../i18n";
 import { useGame } from "../store";
 import { Editor } from "../components/Editor";
 import { Gallery, IconOrEmoji, LinkButton, MediaImg } from "../components/Media";
@@ -19,21 +20,21 @@ export default function Journey({ sub }: { sub?: string }) {
   return (
     <>
       <div className="page-head">
-        <h1>🗺️ Journey <HelpLink to="journey" /></h1>
+        <h1>{t("🗺️ Journey")} <HelpLink to="journey" /></h1>
         <button className="btn primary" onClick={() => open(tab === "goals" ? "goals" : tab === "sprints" ? "sprints" : "events")}>
-          ＋ New {tab === "goals" ? "goal" : tab === "sprints" ? "sprint" : "event"}
+          {tab === "goals" ? t("＋ New goal") : tab === "sprints" ? t("＋ New sprint") : t("＋ New event")}
         </button>
       </div>
       <Tabs<Tab>
         value={tab}
-        onChange={(t) => {
-          setTab(t);
-          history.replaceState(null, "", `#/journey/${t}`);
+        onChange={(id) => {
+          setTab(id);
+          history.replaceState(null, "", `#/journey/${id}`);
         }}
         tabs={[
-          { id: "goals", label: "🎯 Goals" },
-          { id: "sprints", label: "⚔️ Sprints" },
-          { id: "events", label: "📅 Events" },
+          { id: "goals", label: t("🎯 Goals") },
+          { id: "sprints", label: t("⚔️ Sprints") },
+          { id: "events", label: t("📅 Events") },
         ]}
       />
       {tab === "goals" && <Goals open={open} />}
@@ -54,11 +55,11 @@ function LinkedNotes({ k, id }: { k: "goal_id" | "sprint_id" | "event_id"; id: n
     <div className="row wrap linked-notes">
       {notes.map((n) => (
         <a key={n.id} className="chip note-link" href={`#/notes/${n.id}`}>
-          📝 {n.title || "Untitled note"}
+          📝 {n.title || t("Untitled note")}
         </a>
       ))}
       <a className="linkbtn" href={`#/notes/new?${k}=${id}`}>
-        ＋ note
+        {t("＋ note")}
       </a>
     </div>
   );
@@ -77,20 +78,18 @@ function Goals({ open }: { open: Open }) {
       </div>
       {!active.length && (
         <Panel>
-          <Empty emoji="🎯">
-            What do you want to achieve in life? Big dreams become goals; goals become milestones and sprints.
-          </Empty>
+          <Empty emoji="🎯">{t("What do you want to achieve in life? Big dreams become goals; goals become milestones and sprints.")}</Empty>
         </Panel>
       )}
       {done.length > 0 && (
-        <Panel title="🏁 Completed & dropped">
+        <Panel title={t("🏁 Completed & dropped")}>
           <div className="list">
             {done.map((g) => (
               <div className="li" key={g.id}>
                 <span style={{ fontSize: 24 }}>{g.emoji}</span>
                 <div className="grow">
                   <b>{g.title}</b>
-                  <div className="small ink2">{g.status === "done" ? `✅ done ${g.completed_at ? prettyDate(g.completed_at) : ""}` : "dropped"}</div>
+                  <div className="small ink2">{g.status === "done" ? t("✅ done {date}", { date: g.completed_at ? prettyDate(g.completed_at) : "" }) : t("dropped")}</div>
                 </div>
                 <button className="btn xs" onClick={() => open("goals", g)}>
                   ✎
@@ -125,7 +124,7 @@ function GoalCard({ g, open }: { g: Goal; open: Open }) {
         </>
       }
       right={
-        <button className="btn xs" onClick={() => open("goals", g)} aria-label="Edit goal">
+        <button className="btn xs" onClick={() => open("goals", g)} aria-label={t("Edit goal")}>
           ✎
         </button>
       }
@@ -149,7 +148,7 @@ function GoalCard({ g, open }: { g: Goal; open: Open }) {
       <Bar value={g.pct} max={100} kind="gold" />
       {g.mode === "metric" && metric && (
         <p className="small">
-          {metric.emoji} {g.start_value !== null ? fmt(g.start_value, metric.decimals) : "start"} → <b>{now !== undefined ? fmt(now, metric.decimals) : "?"}</b> → {fmt(g.target_value, metric.decimals)} {metric.unit}
+          {metric.emoji} {g.start_value !== null ? fmt(g.start_value, metric.decimals) : t("start")} → <b>{now !== undefined ? fmt(now, metric.decimals) : "?"}</b> → {fmt(g.target_value, metric.decimals)} {metric.unit}
         </p>
       )}
       {g.mode === "manual" && (
@@ -170,27 +169,29 @@ function GoalCard({ g, open }: { g: Goal; open: Open }) {
                 {m.title}
               </span>
               <span className="chip ap">+{m.ap}</span>
-              <button className="linkbtn" onClick={(e) => (e.preventDefault(), confirm(`Remove “${m.title}”?`) && act(`data/milestones/${m.id}`, {}, "DELETE").catch(() => {}))} aria-label="Remove milestone">
+              <button
+                className="linkbtn"
+                onClick={(e) => (e.preventDefault(), confirm(t("Remove “{title}”?", { title: m.title })) && act(`data/milestones/${m.id}`, {}, "DELETE").catch(() => {}))}
+                aria-label={t("Remove milestone")}
+              >
                 ✕
               </button>
             </label>
           ))}
           <div className="row">
-            <input className="input" placeholder="Add a milestone…" value={ms} onChange={(e) => setMs(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addMilestone()} />
+            <input className="input" placeholder={t("Add a milestone…")} value={ms} onChange={(e) => setMs(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addMilestone()} />
             <button className="btn sm" onClick={addMilestone}>
-              Add
+              {t("Add")}
             </button>
           </div>
         </div>
       )}
       <LinkedNotes k="goal_id" id={g.id} />
       <div className="row between" style={{ marginTop: 10 }}>
-        <span className="small ink2">
-          Reward: {g.ap} AP · {g.xp} XP · legendary chest
-        </span>
+        <span className="small ink2">{t("Reward: {ap} AP · {xp} XP · legendary chest", { ap: g.ap, xp: g.xp })}</span>
         {claimable && (
           <button className="btn gold sm" disabled={busy} onClick={() => act(`goals/${g.id}/status`, { status: "done" }).catch(() => {})}>
-            🏆 Claim goal!
+            {t("🏆 Claim goal!")}
           </button>
         )}
       </div>
@@ -201,13 +202,14 @@ function GoalCard({ g, open }: { g: Goal; open: Open }) {
 function Sprints({ open }: { open: Open }) {
   const { state, act, busy } = useGame();
   const remove = (sp: Sprint) =>
-    confirm(`Remove “${sp.title}” from your battle history? The AP, XP and chests you won stay yours.`) && act(`data/sprints/${sp.id}`, {}, "DELETE").catch(() => {});
+    confirm(t("Remove “{title}” from your battle history? The AP, XP and chests you won stay yours.", { title: sp.title })) &&
+    act(`data/sprints/${sp.id}`, {}, "DELETE").catch(() => {});
   const active = state.sprints.filter((s) => s.status === "active");
   const past = state.sprints.filter((s) => s.status !== "active");
   return (
     <>
       <p className="small ink2" style={{ margin: "0 4px 12px" }}>
-        A sprint is a 1–4 week boss raid. Every task you finish hits the boss. Defeat it before the end date for an epic chest; if time runs out, the boss escapes.
+        {t("A sprint is a 1–4 week boss raid. Every task you finish hits the boss. Defeat it before the end date for an epic chest; if time runs out, the boss escapes.")}
       </p>
       <div className="grid2">
         {active.map((sp) => (
@@ -216,23 +218,25 @@ function Sprints({ open }: { open: Open }) {
       </div>
       {!active.length && (
         <Panel>
-          <Empty emoji="👾">No boss to fight right now. Start a sprint to focus your next couple of weeks.</Empty>
+          <Empty emoji="👾">{t("No boss to fight right now. Start a sprint to focus your next couple of weeks.")}</Empty>
         </Panel>
       )}
       {past.length > 0 && (
-        <Panel title="📜 Battle history">
+        <Panel title={t("📜 Battle history")}>
           <div className="list">
             {past.map((sp) => (
               <div className="li" key={sp.id}>
                 <span style={{ fontSize: 24 }}>{sp.boss_emoji}</span>
                 <div className="grow">
-                  <b>{sp.title}</b> <span className="small muted">vs {sp.boss}</span>
+                  <b>{sp.title}</b> <span className="small muted">{t("vs {boss}", { boss: sp.boss })}</span>
                   <div className="small ink2">
                     {prettyDate(sp.start_date)} → {prettyDate(sp.end_date)}
                   </div>
                 </div>
-                <span className={`chip ${sp.status === "won" ? "good" : sp.status === "lost" ? "bad" : ""}`}>{sp.status === "won" ? "🏆 won" : sp.status === "lost" ? "💨 escaped" : sp.status}</span>
-                <button className="btn xs" disabled={busy} onClick={() => remove(sp)} aria-label={`Remove ${sp.title} from history`} title="Remove from history">
+                <span className={`chip ${sp.status === "won" ? "good" : sp.status === "lost" ? "bad" : ""}`}>
+                  {sp.status === "won" ? t("🏆 won") : sp.status === "lost" ? t("💨 escaped") : sp.status === "cancelled" ? t("cancelled") : sp.status}
+                </span>
+                <button className="btn xs" disabled={busy} onClick={() => remove(sp)} aria-label={t("Remove {title} from history", { title: sp.title })} title={t("Remove from history")}>
                   ✕
                 </button>
               </div>
@@ -248,14 +252,14 @@ function BossCard({ sp, open }: { sp: Sprint; open: Open }) {
   const { state, act } = useGame();
   const [task, setTask] = useState("");
   const [hit, setHit] = useState(false);
-  const total = sp.tasks.reduce((a, t) => a + t.dmg, 0);
-  const dealt = sp.tasks.filter((t) => t.done_at).reduce((a, t) => a + t.dmg, 0);
+  const total = sp.tasks.reduce((a, x) => a + x.dmg, 0);
+  const dealt = sp.tasks.filter((x) => x.done_at).reduce((a, x) => a + x.dmg, 0);
   const left = daysBetween(state.today, sp.end_date);
   const add = async () => {
     if (!task.trim()) return;
-    const t = task.trim();
+    const line = task.trim();
     try {
-      await act("data/sprint_tasks", { sprint_id: sp.id, title: t.replace(/\*+$/, "").trim(), dmg: t.endsWith("*") ? 2 : 1, sort: sp.tasks.length });
+      await act("data/sprint_tasks", { sprint_id: sp.id, title: line.replace(/\*+$/, "").trim(), dmg: line.endsWith("*") ? 2 : 1, sort: sp.tasks.length });
       setTask("");
     } catch {}
   };
@@ -263,7 +267,7 @@ function BossCard({ sp, open }: { sp: Sprint; open: Open }) {
     <Panel
       title={<>⚔️ {sp.title}</>}
       right={
-        <button className="btn xs" onClick={() => open("sprints", sp)} aria-label="Edit sprint">
+        <button className="btn xs" onClick={() => open("sprints", sp)} aria-label={t("Edit sprint")}>
           ✎
         </button>
       }
@@ -275,41 +279,41 @@ function BossCard({ sp, open }: { sp: Sprint; open: Open }) {
         <div className="grow">
           <b>{sp.boss}</b>
           <div className="bar-label" style={{ marginTop: 4 }}>
-            <span>Boss HP</span>
+            <span>{t("Boss HP")}</span>
             <span className="num">
               {total - dealt}/{total}
             </span>
           </div>
           <Bar value={total - dealt} max={Math.max(1, total)} kind="bad" />
           <div className="small ink2" style={{ marginTop: 4 }}>
-            {left > 0 ? `${left} day${left === 1 ? "" : "s"} left` : left === 0 ? "Last day!" : "Overtime"} · reward {sp.ap} AP + epic chest
+            {left > 0 ? tp(left, "{n} day left", "{n} days left") : left === 0 ? t("Last day!") : t("Overtime")} · {t("reward {ap} AP + epic chest", { ap: sp.ap })}
           </div>
         </div>
       </div>
       <div style={{ marginTop: 10 }}>
-        {sp.tasks.map((t) => (
-          <label key={t.id} className="check" style={{ margin: "4px 0" }}>
+        {sp.tasks.map((tk) => (
+          <label key={tk.id} className="check" style={{ margin: "4px 0" }}>
             <input
               type="checkbox"
-              checked={!!t.done_at}
+              checked={!!tk.done_at}
               onChange={() => {
-                if (!t.done_at) {
+                if (!tk.done_at) {
                   setHit(true);
                   setTimeout(() => setHit(false), 450);
                 }
-                act(`sprint_tasks/${t.id}/toggle`).catch(() => {});
+                act(`sprint_tasks/${tk.id}/toggle`).catch(() => {});
               }}
             />
-            <span style={{ textDecoration: t.done_at ? "line-through" : undefined }} className={t.done_at ? "muted" : ""}>
-              {t.title}
+            <span style={{ textDecoration: tk.done_at ? "line-through" : undefined }} className={tk.done_at ? "muted" : ""}>
+              {tk.title}
             </span>
-            <span className="chip bad">💥{t.dmg}</span>
+            <span className="chip bad">💥{tk.dmg}</span>
           </label>
         ))}
         <div className="row">
-          <input className="input" placeholder="Add a task (end with * for 2 damage)" value={task} onChange={(e) => setTask(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+          <input className="input" placeholder={t("Add a task (end with * for 2 damage)")} value={task} onChange={(e) => setTask(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
           <button className="btn sm" onClick={add}>
-            Add
+            {t("Add")}
           </button>
         </div>
       </div>
@@ -330,10 +334,10 @@ function EventCard({ e, onClose, onEdit }: { e: LifeEvent; onClose: () => void; 
       actions={
         <>
           <button className="btn" onClick={() => (onClose(), onEdit())}>
-            ✎ Edit
+            {t("✎ Edit")}
           </button>
           <button className="btn primary" onClick={onClose}>
-            OK
+            {t("OK")}
           </button>
         </>
       }
@@ -354,7 +358,7 @@ function EventCard({ e, onClose, onEdit }: { e: LifeEvent; onClose: () => void; 
           <LinkButton href={e.link} />
         </div>
       )}
-      {!e.notes && !ids.length && <p className="small muted">Add photos and the story by editing this event: it becomes a memory in your timeline.</p>}
+      {!e.notes && !ids.length && <p className="small muted">{t("Add photos and the story by editing this event: it becomes a memory in your timeline.")}</p>}
       <LinkedNotes k="event_id" id={e.id} />
     </Modal>
   );
@@ -367,7 +371,7 @@ function Events({ open }: { open: Open }) {
   const past = state.events.filter((e) => (e.end_date ?? e.date) < state.today).reverse();
   return (
     <div className="grid2">
-      <Panel title="⏳ Coming up">
+      <Panel title={t("⏳ Coming up")}>
         {upcoming.length ? (
           <div className="list">
             {upcoming.map((e) => (
@@ -380,15 +384,15 @@ function Events({ open }: { open: Open }) {
                     {e.end_date ? ` → ${prettyDate(e.end_date)}` : ""}
                   </div>
                 </div>
-                <span className="countdown">{e.date <= state.today ? "NOW" : `${daysBetween(state.today, e.date)}d`}</span>
+                <span className="countdown">{e.date <= state.today ? t("NOW") : t("{n}d", { n: daysBetween(state.today, e.date) })}</span>
               </button>
             ))}
           </div>
         ) : (
-          <Empty emoji="📅">Trips, birthdays, competitions, exams… add something to look forward to!</Empty>
+          <Empty emoji="📅">{t("Trips, birthdays, competitions, exams… add something to look forward to!")}</Empty>
         )}
       </Panel>
-      <Panel title="📸 Timeline">
+      <Panel title={t("📸 Timeline")}>
         {past.length ? (
           <div className="list">
             {past.map((e) => (
@@ -405,7 +409,7 @@ function Events({ open }: { open: Open }) {
             ))}
           </div>
         ) : (
-          <Empty emoji="📸">Past events and memories will collect here.</Empty>
+          <Empty emoji="📸">{t("Past events and memories will collect here.")}</Empty>
         )}
       </Panel>
       {view && <EventCard e={view} onClose={() => setView(null)} onEdit={() => open("events", view)} />}

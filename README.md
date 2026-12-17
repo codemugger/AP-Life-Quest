@@ -154,6 +154,19 @@ Chests can drop locked items early.
 
 Your pet now and then wanders a few steps and turns, naps by the campfire late at night, and hops with a 💗 when you tap it (🎀 Wardrobe opens the wardrobe). Its sprite and size are unchanged.
 
+**💬 Chat with your pet** (the button beside 🎀 Wardrobe): a chat card opens under the scene and your pet answers in bubbles (earlier answers stay until you close it). Tap a question:
+
+| Ask | Your pet answers with |
+|---|---|
+| 📊 Stats | latest weight, BMI and its band, calories for the day you're logging (with your budget) and the 30-day EMA with its band: the same numbers as the Body tiles |
+| 📈 Trends | the Body trends: 30-day EMA vs your budget, the last 3 days, and how weight moved over the past week and month |
+| 📌 To-dos | open to-dos that are overdue, due today or 🔥 Do now, plus today's promises, most pressing first |
+| 💬 Quote | a quote of the day from classic sayings (the Analects, Tao Te Ching, Xunzi, Tang poems, Seneca, Marcus Aurelius, Mandela…), with the original wording and a translation; the same all day |
+| 🎲 4D | a random 4-digit quick pick, 0000–9999 (🔁 Again for another) |
+| 🎱 TOTO | a random TOTO quick pick: 6 different numbers from 1 to 49 |
+
+The 4D and TOTO picks are purely random (your browser's secure random numbers), just for fun.
+
 **🎨 Seasonal and festive looks** (Settings → 🎨 Look & sound → *Season & festival theme*), each with its own light and dark palette:
 
 | Look | Singapore flavour on Camp |
@@ -168,6 +181,8 @@ Your pet now and then wanders a few steps and turns, naps by the campfire late a
 📅 **Auto** follows the calendar: Lunar New Year from about 10 days before CNY until Chap Goh Mei, otherwise Spring (Mar–May), Summer (Jun–Aug), Autumn (Sep–Nov) and Winter (Dec–Feb). *Light or dark* in the same panel picks the mode: Auto follows your phone, Day or Night stay put, and **🕗 On a schedule** switches by the clock in your timezone (e.g. dark from 20:00, light from 07:00). Each look also gives the page a faint **wallpaper** (pixel clouds, orchids, waves, lanterns, snowflakes, lucky clouds and coins) instead of plain dots. Looks belong to the character, like the rest of Settings. Turning down motion on your phone stills the decorations and the pet's wandering.
 
 **🔤 Fonts** (Settings → 🎨 Look & sound → *Font*): 👾 **Classic** (the original Jersey 10 pixel font, the default), 🕹️ **Pixel Smooth** (Jersey 20: the Classic look drawn finer), 🍡 **Rounded** (Nunito), 🔍 **Hyperlegible** (Atkinson Hyperlegible Next: 0/O, 1/l/I and 5/S never look alike), 📱 **Phone's own** (the system font, nothing to download) and ✍️ **Handwritten** (Patrick Hand). *Titles and labels* stay chunky pixel (Press Start 2P) or switch to the same font, which reads better on small labels. Each font is sized to sit like Classic, so layouts don't shift. Notes follow the app font unless a note picks its own (🔤). Fonts are self-hosted (SIL Open Font License, `src/fonts/`) and only downloaded when shown.
+
+**🌐 Language · 语言** (Settings → 🎨 Look & sound): English or **简体中文** (Simplified Chinese, written the Singapore way: 组屋, 宵夜, 万字, 多多, 上载, 电邮…). Everything on the screens switches, including dates (2026年12月17日, 周四), phone reminders and server messages. Starter items you haven't renamed (quests, trackers, shop items, vouchers, trophies) show in Chinese, while the save itself stays as it is; your own notes and names are never changed. The choice belongs to the character, and the device remembers it for the login page. Chinese is a separate download, fetched only when chosen.
 
 **🖼️ Pictures:** you can add pictures to quests, events, goals, shop items, vouchers, achievements and sprint bosses. When adding one you choose:
 
@@ -363,7 +378,8 @@ To start over completely, create a new character (or delete one under **Characte
 - Game engine: `worker/game.ts`. Game routes: `worker/game/api.ts`. Accounts and admin: `worker/index.ts`.
 - Make a new column editable: add it in a migration, then to the whitelist in `worker/crud.ts` and the field list in `src/components/Editor.tsx`.
 - New pet hats or faces: `shared/petgrid.ts` (pixel grids) and `shared/levels.ts` (unlock rules).
-- New templates: `worker/seed.ts`.
+- New templates: `worker/seed.ts` (add the Chinese for new starter text to `src/i18n/zh/starter.ts`).
+- New screen text: write `t("English")` (or `tx`/`tp`) and add the Chinese to the group's file in `src/i18n/zh/`; `npm test` fails until every text has its translation. Rules and the Singapore glossary: `src/i18n/README.md`.
 - Highway starter sites and quick-add chips: `shared/highway.ts` (changing them only affects new accounts; existing ones edit theirs in the app).
 - Notebook: server in `worker/notes.ts`; what a note may contain (nodes, marks, fonts, colours) in `shared/notedoc.ts`; the editor in `src/components/notes/NoteEditor.tsx`. A new formatting option needs all three: the editor extension, the whitelist entry, and a case in `src/components/NoteView.tsx` (cards).
 
@@ -497,6 +513,8 @@ Local data lives in `.wrangler/state` (git-ignored). Delete it and re-run `npm r
 │   ├── importer.ts        tracker history import: .xlsx / CSV / pasted cells → dates + values
 │   ├── insights.ts        Body trends: calorie EMA (+ band) / 3-day average, weight steady / minor / sharp
 │   ├── components/EmaPlanner.tsx + emaplan.css  🔮 30-day EMA planner, band chips and the band editor (maths: shared/emaplan.ts)
+│   ├── components/PetChat.tsx + petchat.ts + quotes.ts  💬 chat with your pet (stats, trends, to-dos, quote of the day, 4D/TOTO picks)
+│   ├── i18n.tsx + i18n/   English/Chinese: t()/tx() (engine in shared/i18n.ts), zh/ dictionaries per screen group, README with the rules and glossary
 │   ├── components/Big3.tsx, Reminders.tsx, ImportHistory.tsx
 │   ├── look.ts            applies the seasonal look (colour tokens, wallpaper, light/dark incl. schedule, app font, status bar); LookPicker.tsx, FontPicker.tsx = Settings
 │   ├── fonts.css + fonts/ the choosable fonts (@font-face, sized to match Classic) and their OFL licences

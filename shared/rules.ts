@@ -1,6 +1,7 @@
 // Game rules (defaults are editable in Settings → Game rules) and voucher rule checks.
 import { addDays, monthStart, weekStart } from "./dates";
 import { DEFAULT_EMA_BANDS, type EmaBand } from "./emaplan";
+import { N, type Lang } from "./i18n";
 import { ema } from "./health";
 
 export interface Settings {
@@ -48,6 +49,7 @@ export interface Settings {
   font: string; // app font (shared/fonts.ts); "classic" is the original pixel font
   title_font: string; // titles and labels: "pixel" (Press Start 2P) or "text" (the app font)
   ema_bands: EmaBand[]; // 30-day calorie EMA bands (Good … Emergency), shared/emaplan.ts
+  lang: Lang; // "en" or "zh" (Simplified Chinese, Singapore usage), shared/i18n.ts
   current_season: number;
   template: string;
   /** grace_hours is a clock hour (since v2.6; older saves counted from the day start) */
@@ -99,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   font: "classic",
   title_font: "pixel",
   ema_bands: DEFAULT_EMA_BANDS,
+  lang: "en",
   current_season: 1,
   template: "starter",
   grace_clock: true,
@@ -108,11 +111,11 @@ export const DEFAULT_SETTINGS: Settings = {
 export const EDITABLE_SETTINGS = Object.keys(DEFAULT_SETTINGS).filter((k) => k !== "current_season" && k !== "template" && k !== "hats" && k !== "grace_clock");
 
 export const DIFFICULTY: Record<string, { ap: number; xp: number; hp: number; label: string }> = {
-  trivial: { ap: 3, xp: 5, hp: 2, label: "Trivial" },
-  easy: { ap: 5, xp: 10, hp: 3, label: "Easy" },
-  medium: { ap: 10, xp: 20, hp: 5, label: "Medium" },
-  hard: { ap: 20, xp: 35, hp: 8, label: "Hard" },
-  epic: { ap: 40, xp: 60, hp: 12, label: "Epic" },
+  trivial: { ap: 3, xp: 5, hp: 2, label: N("Trivial") },
+  easy: { ap: 5, xp: 10, hp: 3, label: N("Easy") },
+  medium: { ap: 10, xp: 20, hp: 5, label: N("Medium") },
+  hard: { ap: 20, xp: 35, hp: 8, label: N("Hard") },
+  epic: { ap: 40, xp: 60, hp: 12, label: N("Epic") },
 };
 
 export function streakMultiplier(s: Settings, streak: number) {

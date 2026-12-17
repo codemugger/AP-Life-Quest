@@ -1,5 +1,7 @@
 // To-do priorities, after the Eisenhower matrix (urgent × important). They decide what a missed
 // deadline costs; the HP amount is stored on the quest (hp_penalty) so it can be tuned per to-do.
+// Labels are marked with N() and shown with t(label).
+import { N } from "./i18n";
 
 export type Priority = "do" | "schedule" | "delegate" | "later";
 
@@ -19,10 +21,10 @@ export interface PriorityInfo {
 }
 
 export const PRIORITIES: Record<Priority, PriorityInfo> = {
-  do: { label: "Do now", emoji: "🔥", quadrant: "Urgent + important", hp: 10, fine: true, drain: true, early: false },
-  schedule: { label: "Schedule", emoji: "📅", quadrant: "Important, not urgent", hp: 6, fine: false, drain: true, early: true },
-  delegate: { label: "Quick task", emoji: "⚡", quadrant: "Urgent, not important (delegate if you can)", hp: 3, fine: false, drain: false, early: false },
-  later: { label: "Someday", emoji: "🧹", quadrant: "Not urgent, not important", hp: 0, fine: false, drain: false, early: false },
+  do: { label: N("Do now"), emoji: "🔥", quadrant: N("Urgent + important"), hp: 10, fine: true, drain: true, early: false },
+  schedule: { label: N("Schedule"), emoji: "📅", quadrant: N("Important, not urgent"), hp: 6, fine: false, drain: true, early: true },
+  delegate: { label: N("Quick task"), emoji: "⚡", quadrant: N("Urgent, not important (delegate if you can)"), hp: 3, fine: false, drain: false, early: false },
+  later: { label: N("Someday"), emoji: "🧹", quadrant: N("Not urgent, not important"), hp: 0, fine: false, drain: false, early: false },
 };
 
 export const PRIORITY_ORDER: Priority[] = ["do", "schedule", "delegate", "later"];

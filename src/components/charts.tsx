@@ -1,6 +1,7 @@
 // Lightweight SVG charts: thin marks, hairline grid, one y-axis, crosshair + tooltip on hover/touch.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { prettyDate } from "../../shared/dates";
+import { dateText, prettyDate } from "../../shared/dates";
+import { t } from "../i18n";
 import { fmt } from "../util";
 
 export interface Pt {
@@ -80,11 +81,11 @@ function useHover(n: number, xOf: (i: number) => number, W: number) {
 function Frame({ W, ticks, y, xLabels, children }: { W: number; ticks: number[]; y: (v: number) => number; xLabels: { x: number; t: string }[]; children: ReactNode }) {
   return (
     <>
-      {ticks.map((t) => (
-        <g key={t}>
-          <line className="gridline" x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} />
-          <text className="tick" x={PAD.l - 6} y={y(t) + 4} textAnchor="end">
-            {compact(t)}
+      {ticks.map((v) => (
+        <g key={v}>
+          <line className="gridline" x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} />
+          <text className="tick" x={PAD.l - 6} y={y(v) + 4} textAnchor="end">
+            {compact(v)}
           </text>
         </g>
       ))}
@@ -98,8 +99,7 @@ function Frame({ W, ticks, y, xLabels, children }: { W: number; ticks: number[];
   );
 }
 
-const shortDate = (d: string, years = false) =>
-  new Date(d + "T00:00:00Z").toLocaleDateString("en-SG", years ? { month: "short", year: "numeric", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" });
+const shortDate = (d: string, years = false) => dateText(d, years ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" });
 
 function xLabelsFor(dates: string[], xOf: (i: number) => number) {
   if (!dates.length) return [];
@@ -265,7 +265,7 @@ export function BarChart({
             <g>
               <line className="ref" x1={PAD.l} x2={W - PAD.r} y1={geo.y(target)} y2={geo.y(target)} stroke="var(--ink-2)" />
               <text className="reflabel" x={W - PAD.r} y={geo.y(target) - 5} textAnchor="end">
-                budget {fmt(target)}
+                {t("budget {n}", { n: fmt(target) })}
               </text>
             </g>
           ) : null}
@@ -274,11 +274,11 @@ export function BarChart({
       </svg>
       {hd && (
         <div className="chart-tip" style={{ left: `${(geo.x(hover.i!) / W) * 100}%`, top: `${(geo.y(hv ?? 0) / H) * 100}%` }}>
-          <b>{hv !== undefined ? `${fmt(hv)} ${unit}` : "not logged"}</b>
-          {hv !== undefined && target ? <span className="muted"> · {hv <= target ? "within budget" : `${fmt(hv - target)} over`}</span> : null}
+          <b>{hv !== undefined ? `${fmt(hv)} ${unit}` : t("not logged")}</b>
+          {hv !== undefined && target ? <span className="muted"> · {hv <= target ? t("within budget") : t("{n} over", { n: fmt(hv - target) })}</span> : null}
           {trend && (() => {
-            const t = trend.data.find((p) => p.date === hd);
-            return t ? <div className="muted tiny">{trend.label} {fmt(t.value)}</div> : null;
+            const pt = trend.data.find((p) => p.date === hd);
+            return pt ? <div className="muted tiny">{trend.label} {fmt(pt.value)}</div> : null;
           })()}
           <div className="muted tiny">{prettyDate(hd)}</div>
         </div>

@@ -4,14 +4,21 @@ import "@fontsource/press-start-2p/400.css";
 import "./styles.css";
 import "./fonts.css";
 import App from "./App";
+import { deviceLang, LangRoot, loadLang } from "./i18n";
 
 // Keep the app shell on the device so it opens fast (game data is never cached by it).
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// The language this device last used comes in before the first paint (Chinese is its own file).
+const lang = deviceLang();
+void (lang === "en" ? Promise.resolve() : loadLang(lang).catch(() => {})).then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <LangRoot>
+        <App />
+      </LangRoot>
+    </StrictMode>,
+  ),
 );

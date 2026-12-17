@@ -5,6 +5,7 @@ import { api } from "../api";
 import { useAccount } from "../account";
 import { useFx } from "../fx";
 import { Field, Modal, Panel } from "../components/ui";
+import { t, tx } from "../i18n";
 
 /** QR code drawn as crisp pixel squares (no HTML injection, matches the game style). */
 export function QrCode({ text, size = 200 }: { text: string; size?: number }) {
@@ -17,7 +18,7 @@ export function QrCode({ text, size = 200 }: { text: string; size?: number }) {
     }),
   );
   return (
-    <svg viewBox={`0 0 ${n} ${n}`} width={size} height={size} className="px-art qr" role="img" aria-label="QR code">
+    <svg viewBox={`0 0 ${n} ${n}`} width={size} height={size} className="px-art qr" role="img" aria-label={t("QR code")}>
       <rect width={n} height={n} fill="#ffffff" />
       <g fill="#1b1530">{rects}</g>
     </svg>
@@ -49,30 +50,30 @@ export default function Account() {
   return (
     <>
       <div className="page-head">
-        <h1>👤 Account</h1>
+        <h1>{t("👤 Account")}</h1>
         <span className="small ink2">
-          @{u.username} · {u.role === "owner" ? "👑 owner" : "member"}
+          @{u.username} · {u.role === "owner" ? t("👑 owner") : t("member")}
         </span>
       </div>
       <div className="grid2">
-        <Panel title="🪪 Profile">
-          <Field label="Display name">
+        <Panel title={t("🪪 Profile")}>
+          <Field label={t("Display name")}>
             <input className="input" value={display} onChange={(e) => setDisplay(e.target.value)} maxLength={40} />
           </Field>
-          <button className="btn good" onClick={() => run(() => api("account", { method: "PUT", body: { display_name: display } }), "Saved")}>
-            Save
+          <button className="btn good" onClick={() => run(() => api("account", { method: "PUT", body: { display_name: display } }), t("Saved"))}>
+            {t("Save")}
           </button>
-          <p className="tiny muted">Each character has its own name, pet and looks: change those in the game (Camp wardrobe / Settings).</p>
+          <p className="tiny muted">{t("Each character has its own name, pet and looks: change those in the game (Camp wardrobe / Settings).")}</p>
         </Panel>
 
-        <Panel title="🔑 Password">
-          <Field label="Current password">
+        <Panel title={t("🔑 Password")}>
+          <Field label={t("Current password")}>
             <input className="input" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
           </Field>
-          <Field label="New password" help="At least 10 characters">
+          <Field label={t("New password")} help={t("At least 10 characters")}>
             <input className="input" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
           </Field>
-          <Field label="Repeat new password">
+          <Field label={t("Repeat new password")}>
             <input className="input" type="password" autoComplete="new-password" value={next2} onChange={(e) => setNext2(e.target.value)} />
           </Field>
           <button
@@ -84,23 +85,23 @@ export default function Account() {
                 setCur("");
                 setNext("");
                 setNext2("");
-              }, "Password changed. Other devices were logged out.")
+              }, t("Password changed. Other devices were logged out."))
             }
           >
-            Change password
+            {t("Change password")}
           </button>
         </Panel>
 
-        <Panel title="📱 Two-factor codes" className="span2">
+        <Panel title={t("📱 Two-factor codes")} className="span2">
           {u.totp ? (
             <>
               <p className="small">
-                <span className="chip good">✓ on</span> Logging in needs a 6-digit code from your authenticator (iPhone Passwords, Google Authenticator…).
+                <span className="chip good">{t("✓ on")}</span> {t("Logging in needs a 6-digit code from your authenticator (iPhone Passwords, Google Authenticator…).")}
               </p>
               <div className="row wrap">
-                <input className="input" style={{ maxWidth: 260 }} type="password" placeholder="Your password to turn it off" value={offPw} onChange={(e) => setOffPw(e.target.value)} />
-                <button className="btn danger sm" disabled={!offPw} onClick={() => run(() => api("account/totp/disable", { body: { password: offPw } }).then(() => setOffPw("")), "2FA turned off")}>
-                  Turn off
+                <input className="input" style={{ maxWidth: 260 }} type="password" placeholder={t("Your password to turn it off")} value={offPw} onChange={(e) => setOffPw(e.target.value)} />
+                <button className="btn danger sm" disabled={!offPw} onClick={() => run(() => api("account/totp/disable", { body: { password: offPw } }).then(() => setOffPw("")), t("2FA turned off"))}>
+                  {t("Turn off")}
                 </button>
               </div>
             </>
@@ -108,23 +109,23 @@ export default function Account() {
             <div className="grid2">
               <div className="center">
                 <QrCode text={totp.uri} />
-                <div className="tiny muted">Scan with your phone's camera or authenticator</div>
+                <div className="tiny muted">{t("Scan with your phone's camera or authenticator")}</div>
               </div>
               <div>
                 <ol className="small" style={{ paddingLeft: 18 }}>
                   <li>
-                    On iPhone tap{" "}
-                    <a href={totp.uri} className="linkbtn">
-                      add to Passwords
-                    </a>{" "}
-                    (or scan the QR from another device).
+                    {tx("On iPhone tap {link} (or scan the QR from another device).", {
+                      link: (
+                        <a href={totp.uri} className="linkbtn">
+                          {t("add to Passwords")}
+                        </a>
+                      ),
+                    })}
                   </li>
-                  <li>
-                    Or type the setup key: <span className="kbd">{totp.secret.replace(/(.{4})/g, "$1 ").trim()}</span>
-                  </li>
-                  <li>Enter the 6-digit code it shows, and your password:</li>
+                  <li>{tx("Or type the setup key: {key}", { key: <span className="kbd">{totp.secret.replace(/(.{4})/g, "$1 ").trim()}</span> })}</li>
+                  <li>{t("Enter the 6-digit code it shows, and your password:")}</li>
                 </ol>
-                <input className="input" type="password" autoComplete="current-password" placeholder="Your password" value={onPw} onChange={(e) => setOnPw(e.target.value)} style={{ maxWidth: 260 }} />
+                <input className="input" type="password" autoComplete="current-password" placeholder={t("Your password")} value={onPw} onChange={(e) => setOnPw(e.target.value)} style={{ maxWidth: 260 }} />
                 <div className="row">
                   <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: 140 }} />
                   <button
@@ -136,44 +137,44 @@ export default function Account() {
                         setTotp(null);
                         setCode("");
                         setOnPw("");
-                      }, "2FA is on! 🛡️")
+                      }, t("2FA is on! 🛡️"))
                     }
                   >
-                    Turn on
+                    {t("Turn on")}
                   </button>
                 </div>
               </div>
             </div>
           ) : (
             <>
-              <p className="small">Add a second lock: even if someone learns your password, they'd also need your phone.</p>
+              <p className="small">{t("Add a second lock: even if someone learns your password, they'd also need your phone.")}</p>
               <button className="btn violet" onClick={() => api<{ secret: string; uri: string }>("account/totp/start", { body: {} }).then(setTotp).catch((e) => fx.error(e.message))}>
-                Set up 2FA
+                {t("Set up 2FA")}
               </button>
             </>
           )}
         </Panel>
 
-        <Panel title="🚪 Sessions">
+        <Panel title={t("🚪 Sessions")}>
           <div className="row wrap">
             <button className="btn" onClick={logout}>
-              Log out
+              {t("Log out")}
             </button>
             <button
               className="btn danger"
-              onClick={() => confirm("Log out on every device (phone, laptop…)?") && api("account/logout-all", { body: {} }).finally(() => location.reload())}
+              onClick={() => confirm(t("Log out on every device (phone, laptop…)?")) && api("account/logout-all", { body: {} }).finally(() => location.reload())}
             >
-              Log out everywhere
+              {t("Log out everywhere")}
             </button>
           </div>
-          <p className="tiny muted">Lost your phone? Log out everywhere from another device, then change your password.</p>
+          <p className="tiny muted">{t("Lost your phone? Log out everywhere from another device, then change your password.")}</p>
         </Panel>
 
         {u.role !== "owner" && (
-          <Panel title="🗑 Delete account">
-            <p className="small ink2">Deletes your account and every character permanently.</p>
+          <Panel title={t("🗑 Delete account")}>
+            <p className="small ink2">{t("Deletes your account and every character permanently.")}</p>
             <button className="btn danger" onClick={() => setDeleting(true)}>
-              Delete my account
+              {t("Delete my account")}
             </button>
           </Panel>
         )}
@@ -188,12 +189,12 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   const [pw, setPw] = useState("");
   return (
     <Modal
-      title="🗑 Delete account"
+      title={t("🗑 Delete account")}
       onClose={onClose}
       actions={
         <>
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             className="btn danger"
@@ -204,13 +205,13 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
                 .catch((e) => fx.error(e.message))
             }
           >
-            Delete everything
+            {t("Delete everything")}
           </button>
         </>
       }
     >
-      <p>This can't be undone. Download backups of your characters first if you want to keep anything.</p>
-      <Field label="Your password">
+      <p>{t("This can't be undone. Download backups of your characters first if you want to keep anything.")}</p>
+      <Field label={t("Your password")}>
         <input className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} />
       </Field>
     </Modal>

@@ -1,20 +1,14 @@
 // The in-game guide: how everything works, with this character's own rule values filled in.
 // Pages link here with a small "?" (HelpLink) that opens the matching chapter.
-import { useEffect, type ReactNode } from "react";
+// The Chinese chapters are in GuideZh.tsx (same ids and emoji): change both together.
+import { useEffect } from "react";
+import { getLang } from "../../shared/i18n";
 import { PRIORITIES, PRIORITY_ORDER, drainHp } from "../../shared/priority";
-import type { Settings } from "../../shared/rules";
 import { DIFFICULTY } from "../../shared/rules";
+import { t } from "../i18n";
 import { useGame } from "../store";
 import { Panel } from "../components/ui";
-
-const pct = (n: number) => `${Math.round(n * 100)}%`;
-
-interface Chapter {
-  id: string;
-  emoji: string;
-  title: string;
-  body: (s: Settings) => ReactNode;
-}
+import { CHAPTERS_ZH, pct, type Chapter } from "./GuideZh";
 
 const CHAPTERS: Chapter[] = [
   {
@@ -55,6 +49,11 @@ const CHAPTERS: Chapter[] = [
         </li>
         <li>
           <b>Your pet</b> hatches at level 3 and evolves into a new, bigger form at levels 10, 20 and 35 (e.g. Mewbit → Neko → Tora → Nekomata). Choose the animal in 🎀 Wardrobe (the button on the Camp scene), where the evolution line shows forms you haven't reached as silhouettes. Its mood follows your HP and today's effort.
+        </li>
+        <li>
+          <b>💬 Chat</b> (the other button on the Camp scene): ask your pet for 📊 your body stats (weight, BMI, calories today, 30-day EMA), 📈 trends over the
+          past week and month, 📌 urgent to-dos for today, 💬 a quote of the day, 🎲 a random 4D quick pick or 🎱 a random TOTO quick pick (purely random, just
+          for fun).
         </li>
         <li>
           <b>Difficulty</b> sets a quest's rewards: {Object.values(DIFFICULTY).map((d) => `${d.label} ${d.ap} AP`).join(" · ")}.
@@ -357,6 +356,10 @@ const CHAPTERS: Chapter[] = [
           Phone's own or ✍️ Handwritten. <b>Titles and labels</b> can stay chunky pixel or use the same font, which is easier to read on small labels. Notes
           follow the app font unless you give a note its own (🔤).
         </li>
+        <li>
+          <b>🌐 Language</b>: Settings → 🎨 Look & sound → 🌐 Language · 语言 switches the app between English and 简体中文 (Singapore). Your own notes and names stay
+          as you wrote them.
+        </li>
       </ul>
     ),
   },
@@ -395,6 +398,7 @@ const CHAPTERS: Chapter[] = [
 export default function Guide({ sub }: { sub?: string }) {
   const { state } = useGame();
   const s = state.settings;
+  const chapters = getLang() === "zh" ? CHAPTERS_ZH : CHAPTERS;
   useEffect(() => {
     if (!sub) return;
     const el = document.getElementById(`guide-${sub}`);
@@ -403,19 +407,22 @@ export default function Guide({ sub }: { sub?: string }) {
   return (
     <>
       <div className="page-head">
-        <h1>📖 Adventurer's guide</h1>
+        <h1>{t("📖 Adventurer's guide")}</h1>
       </div>
       <p className="small ink2" style={{ margin: "0 4px 12px" }}>
-        How {s.pet_name}'s world works. Numbers below are {s.player_name}'s own game rules (change them in Settings → Game rules).
+        {t("How {pet}'s world works. Numbers below are {player}'s own game rules (change them in Settings → Game rules).", {
+          pet: s.pet_name,
+          player: s.player_name,
+        })}
       </p>
-      <nav className="guide-index" aria-label="Chapters">
-        {CHAPTERS.map((c) => (
+      <nav className="guide-index" aria-label={t("Chapters")}>
+        {chapters.map((c) => (
           <a key={c.id} className={`chip-btn ${sub === c.id ? "on" : ""}`} href={`#/guide/${c.id}`}>
             {c.emoji} {c.title}
           </a>
         ))}
       </nav>
-      {CHAPTERS.map((c) => (
+      {chapters.map((c) => (
         <section key={c.id} id={`guide-${c.id}`} className="guide-chapter">
           <Panel title={`${c.emoji} ${c.title}`} className={sub === c.id ? "guide-on" : ""}>
             <div className="guide-body">{c.body(s)}</div>

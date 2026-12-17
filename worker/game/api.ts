@@ -6,6 +6,7 @@ import { COSMETICS, EYES, isUnlocked, levelInfo, SPECIES, type Slot } from "../.
 import { isPetColor } from "../../shared/petgrid";
 import { bandsProblem, cleanBands, type EmaBand } from "../../shared/emaplan";
 import { FONT_IDS, TITLE_FONTS, type TitleFont } from "../../shared/fonts";
+import { isLang } from "../../shared/i18n";
 import { DEFAULT_SETTINGS, EDITABLE_SETTINGS } from "../../shared/rules";
 import { claimAchievement } from "../achievements";
 import { createSnapshot, exportJson, factoryReset, importAll, maybeAutoSnapshot, restoreSnapshot, seasonReset, snapshotJson } from "../backup";
@@ -55,7 +56,7 @@ import { isClockTime } from "../../shared/dates";
 import { isPalette, THEME_CHOICES, type ThemeChoice } from "../../shared/themes";
 import { buildState } from "../state";
 
-export const VERSION = "2.10.0";
+export const VERSION = "2.11.0";
 
 type GameEnv = { Bindings: { DB: D1Database; VAPID?: Vapid | null; CHAR_ID?: string | null } };
 type C = Context<GameEnv>;
@@ -270,6 +271,7 @@ gameApp.put("/api/settings", (c) =>
       if (k === "palette" && !isPalette(val)) throw bad("Colours must be a palette or #rrggbb");
       if (k === "font" && !FONT_IDS.includes(String(val))) throw bad("Unknown font");
       if (k === "title_font" && !TITLE_FONTS.includes(val as TitleFont)) throw bad("Titles must be pixel or text");
+      if (k === "lang" && !isLang(val)) throw bad("Language must be en or zh");
       if (k === "theme" && !["auto", "day", "night", "schedule"].includes(String(val))) throw bad("Light or dark must be auto, day, night or schedule");
       if ((k === "dark_from" || k === "dark_until") && !isClockTime(val)) throw bad("Dark-mode times look like 20:00");
       if (SLOT_OF[k]) {

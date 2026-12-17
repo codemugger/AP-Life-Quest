@@ -1,6 +1,7 @@
 // Turns pasted cells, a CSV file or an Excel workbook into (date, value) rows for a tracker's
 // history import. Runs in the browser; nothing is uploaded until you press Import.
 import { unzipSync, strFromU8 } from "fflate";
+import { t } from "../shared/i18n";
 
 export type Table = string[][];
 
@@ -13,8 +14,8 @@ export interface Picked {
 }
 
 const iso = (y: number, m: number, d: number) => {
-  const t = Date.UTC(y, m - 1, d);
-  const dt = new Date(t);
+  const ms = Date.UTC(y, m - 1, d);
+  const dt = new Date(ms);
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 };
@@ -106,7 +107,7 @@ export function parseXlsx(buf: Uint8Array): Table {
   const target = rid ? rels.match(new RegExp(`<Relationship\\b[^>]*Id="${rid}"[^>]*Target="([^"]+)"`))?.[1] ?? rels.match(new RegExp(`<Relationship\\b[^>]*Target="([^"]+)"[^>]*Id="${rid}"`))?.[1] : undefined;
   const sheetPath = target ? `xl/${target.replace(/^\/?xl\//, "").replace(/^\//, "")}` : Object.keys(files).find((f) => f.startsWith("xl/worksheets/"));
   const sheet = sheetPath ? text(sheetPath) : "";
-  if (!sheet) throw new Error("Couldn't find a sheet in that workbook");
+  if (!sheet) throw new Error(t("Couldn't find a sheet in that workbook"));
   const shared = [...text("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => unxml(m[1]));
   // which cell styles are dates
   const styles = text("xl/styles.xml");
@@ -122,17 +123,17 @@ export function parseXlsx(buf: Uint8Array): Table {
       const attrs = c[1];
       const ref = attrs.match(/\br="([A-Z]+)\d+"/)?.[1] ?? "";
       const col = ref ? [...ref].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1 : cells.length;
-      const t = attrs.match(/\bt="(\w+)"/)?.[1];
+      const type = attrs.match(/\bt="(\w+)"/)?.[1];
       const s = +(attrs.match(/\bs="(\d+)"/)?.[1] ?? 0);
       const v = c[2]?.match(/<v>([\s\S]*?)<\/v>/)?.[1];
       let out = "";
-      if (t === "s" && v !== undefined) out = shared[+v] ?? "";
-      else if (t === "inlineStr") out = unxml(c[2]?.match(/<is>([\s\S]*?)<\/is>/)?.[1] ?? "");
+      if (type === "s" && v !== undefined) out = shared[+v] ?? "";
+      else if (type === "inlineStr") out = unxml(c[2]?.match(/<is>([\s\S]*?)<\/is>/)?.[1] ?? "");
       else if (v !== undefined) {
         out = unxml(v);
         const n = Number(out);
         // a date cell holds days since 1899-12-30
-        if (t !== "str" && t !== "b" && dateStyle[s] && Number.isFinite(n) && n > 0) out = new Date(Math.round((n - 25569) * 86_400_000)).toISOString().slice(0, 10);
+        if (type !== "str" && type !== "b" && dateStyle[s] && Number.isFinite(n) && n > 0) out = new Date(Math.round((n - 25569) * 86_400_000)).toISOString().slice(0, 10);
       }
       while (cells.length < col) cells.push("");
       cells[col] = out.trim();

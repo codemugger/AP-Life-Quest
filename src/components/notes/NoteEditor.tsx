@@ -29,8 +29,9 @@ import {
 import type { Fx, Note, NoteCard, NoteLabel } from "../../../shared/types";
 import { ApiError, uploadMedia } from "../../api";
 import { useFx } from "../../fx";
+import { locale, N, st, t, tp } from "../../i18n";
 import { prepareImage, type PicMode } from "../../media";
-import { notesApi, parseDoc, parseIds, reminderLabel, type NotesData } from "../../notes";
+import { colorName, notesApi, parseDoc, parseIds, reminderLabel, type NotesData } from "../../notes";
 import { useGame } from "../../store";
 import { MediaImg } from "../Media";
 import { AudioPlayer } from "./AudioPlayer";
@@ -61,7 +62,7 @@ function ImageView({ node, updateAttributes, deleteNode, selected, extension }: 
               ✏️
             </button>
           )}
-          <button type="button" className="btn xs danger" onClick={deleteNode} aria-label="Remove picture">
+          <button type="button" className="btn xs danger" onClick={deleteNode} aria-label={t("Remove picture")}>
             🗑
           </button>
         </div>
@@ -92,7 +93,7 @@ function AudioView({ node, deleteNode, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper className={`note-audio ${selected ? "sel" : ""}`} data-drag-handle="">
       <AudioPlayer id={Number(node.attrs.media)} duration={Number(node.attrs.duration) || 0} />
-      <button type="button" className="btn xs danger" contentEditable={false} onClick={deleteNode} aria-label="Remove voice memo">
+      <button type="button" className="btn xs danger" contentEditable={false} onClick={deleteNode} aria-label={t("Remove voice memo")}>
         🗑
       </button>
     </NodeViewWrapper>
@@ -172,8 +173,8 @@ function instanceKey(e: Editor) {
 function WordsChip({ editor, goal }: { editor: Editor; goal: number }) {
   const words = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? countWords(e.getText()) : 0) }) ?? 0;
   return (
-    <span className={`chip ${words >= goal ? "good" : ""}`} title="Words today count toward your journal quest">
-      ✍️ {words}/{goal} words
+    <span className={`chip ${words >= goal ? "good" : ""}`} title={t("Words today count toward your journal quest")}>
+      {t("✍️ {words}/{goal} words", { words, goal })}
     </span>
   );
 }
@@ -181,8 +182,14 @@ function WordsChip({ editor, goal }: { editor: Editor; goal: number }) {
 // ---------------------------------------------------------------------------
 // Formatting toolbar
 // ---------------------------------------------------------------------------
+/** Names of the fonts and text sizes in shared/notedoc.ts, by id, in the app's language where shown. */
+const FONT_NAME: Record<string, string> = { quest: N("Pixel"), arcade: N("Arcade"), sans: N("Clean"), serif: N("Serif"), mono: N("Mono"), hand: N("Handwritten") };
+const SIZE_NAME: Record<string, string> = { "0.85em": N("Small"), "1.25em": N("Large"), "1.6em": N("Huge"), "2.2em": N("Giant") };
+const fontName = (f: { id: string; label: string }) => t(FONT_NAME[f.id] ?? f.label);
+const sizeName = (z: { id: string; label: string }) => t(SIZE_NAME[z.id] ?? z.label);
+
 function Toolbar({ editor, onPicture, onSketch, onVoice }: { editor: Editor; onPicture: (mode: PicMode) => void; onSketch: () => void; onVoice: () => void }) {
-  const st = useEditorState({
+  const marks = useEditorState({
     editor,
     selector: ({ editor: e }) => e && !e.isDestroyed && ({
       bold: e.isActive("bold"),
@@ -207,114 +214,114 @@ function Toolbar({ editor, onPicture, onSketch, onVoice }: { editor: Editor; onP
     }),
   });
   const [href, setHref] = useState("");
-  if (!st) return null;
-  const s = st;
+  if (!marks) return null;
+  const s = marks;
   const c = () => editor.chain().focus();
-  const stamp = (opts: Intl.DateTimeFormatOptions) => c().insertContent(new Date().toLocaleString("en-SG", opts) + " ").run();
+  const stamp = (opts: Intl.DateTimeFormatOptions) => c().insertContent(new Date().toLocaleString(locale(), opts) + " ").run();
   return (
-    <div className="note-toolbar" role="toolbar" aria-label="Formatting">
+    <div className="note-toolbar" role="toolbar" aria-label={t("Formatting")}>
       <div className="tb-row">
-        <Tb title="Undo" onClick={() => c().undo().run()} disabled={!s.undo}>
+        <Tb title={t("Undo")} onClick={() => c().undo().run()} disabled={!s.undo}>
           ↶
         </Tb>
-        <Tb title="Redo" onClick={() => c().redo().run()} disabled={!s.redo}>
+        <Tb title={t("Redo")} onClick={() => c().redo().run()} disabled={!s.redo}>
           ↷
         </Tb>
         <span className="tb-sep" />
-        <Pop title="Font" label={<span className="tb-font">Aa▾</span>} active={!!s.font}>
+        <Pop title={t("Font")} label={<span className="tb-font">Aa▾</span>} active={!!s.font}>
           {(close) => (
             <div className="col" style={{ gap: 2 }}>
               <button type="button" className="pop-item" onClick={() => (c().unsetFontFamily().run(), close())}>
-                ⟲ Note's font
+                {t("⟲ Note's font")}
               </button>
               {NOTE_FONTS.map((f) => (
                 <button key={f.id} type="button" className={`pop-item ${s.font === f.css ? "on" : ""}`} style={{ fontFamily: f.css, fontSize: f.id === "arcade" ? 11 : 17 }} onClick={() => (c().setFontFamily(f.css).run(), close())}>
-                  {f.label}
+                  {fontName(f)}
                 </button>
               ))}
             </div>
           )}
         </Pop>
-        <Pop title="Text size" label="↕▾" active={!!s.size}>
+        <Pop title={t("Text size")} label="↕▾" active={!!s.size}>
           {(close) => (
             <div className="col" style={{ gap: 2 }}>
               <button type="button" className={`pop-item ${!s.size ? "on" : ""}`} onClick={() => (c().unsetFontSize().run(), close())}>
-                Normal
+                {t("Normal")}
               </button>
               {FONT_SIZES.map((z) => (
                 <button key={z.id} type="button" className={`pop-item ${s.size === z.id ? "on" : ""}`} style={{ fontSize: `calc(16px * ${parseFloat(z.id)})` }} onClick={() => (c().setFontSize(z.id).run(), close())}>
-                  {z.label}
+                  {sizeName(z)}
                 </button>
               ))}
             </div>
           )}
         </Pop>
         <span className="tb-sep" />
-        <Tb title="Bold" on={s.bold} onClick={() => c().toggleBold().run()}>
+        <Tb title={t("Bold")} on={s.bold} onClick={() => c().toggleBold().run()}>
           <b>B</b>
         </Tb>
-        <Tb title="Italic" on={s.italic} onClick={() => c().toggleItalic().run()}>
+        <Tb title={t("Italic")} on={s.italic} onClick={() => c().toggleItalic().run()}>
           <i>I</i>
         </Tb>
-        <Tb title="Underline" on={s.underline} onClick={() => c().toggleUnderline().run()}>
+        <Tb title={t("Underline")} on={s.underline} onClick={() => c().toggleUnderline().run()}>
           <u>U</u>
         </Tb>
-        <Tb title="Strike through" on={s.strike} onClick={() => c().toggleStrike().run()}>
+        <Tb title={t("Strike through")} on={s.strike} onClick={() => c().toggleStrike().run()}>
           <s>S</s>
         </Tb>
-        <Pop title="Text colour" label={<span className="tb-color" style={{ color: s.color || undefined }}>A▾</span>} active={!!s.color}>
+        <Pop title={t("Text colour")} label={<span className="tb-color" style={{ color: s.color || undefined }}>A▾</span>} active={!!s.color}>
           {(close) => (
             <div className="swatches">
-              <button type="button" className="swatch none" onClick={() => (c().unsetColor().run(), close())} aria-label="Default colour">
+              <button type="button" className="swatch none" onClick={() => (c().unsetColor().run(), close())} aria-label={t("Default colour")}>
                 ⟲
               </button>
-              {TEXT_COLORS.map((t) => (
-                <button key={t} type="button" className={`swatch ${s.color === textColor(t) ? "on" : ""}`} style={{ background: textColor(t) }} onClick={() => (c().setColor(textColor(t)).run(), close())} aria-label={t} />
+              {TEXT_COLORS.map((tc) => (
+                <button key={tc} type="button" className={`swatch ${s.color === textColor(tc) ? "on" : ""}`} style={{ background: textColor(tc) }} onClick={() => (c().setColor(textColor(tc)).run(), close())} aria-label={colorName(tc)} />
               ))}
             </div>
           )}
         </Pop>
-        <Pop title="Highlighter" label="🖍▾">
+        <Pop title={t("Highlighter")} label="🖍▾">
           {(close) => (
             <div className="swatches">
-              <button type="button" className="swatch none" onClick={() => (c().unsetHighlight().run(), close())} aria-label="No highlight">
+              <button type="button" className="swatch none" onClick={() => (c().unsetHighlight().run(), close())} aria-label={t("No highlight")}>
                 ⟲
               </button>
               {HIGHLIGHTS.map((h) => (
-                <button key={h} type="button" className="swatch" style={{ background: highlightColor(h) }} onClick={() => (c().setHighlight({ color: highlightColor(h) }).run(), close())} aria-label={h} />
+                <button key={h} type="button" className="swatch" style={{ background: highlightColor(h) }} onClick={() => (c().setHighlight({ color: highlightColor(h) }).run(), close())} aria-label={colorName(h)} />
               ))}
             </div>
           )}
         </Pop>
         <span className="tb-sep" />
-        <Pop title="Heading" label={s.heading ? `H${s.heading}▾` : "¶▾"} active={!!s.heading}>
+        <Pop title={t("Heading")} label={s.heading ? `H${s.heading}▾` : "¶▾"} active={!!s.heading}>
           {(close) => (
             <div className="col" style={{ gap: 2 }}>
               <button type="button" className={`pop-item ${!s.heading ? "on" : ""}`} onClick={() => (c().setParagraph().run(), close())}>
-                Normal text
+                {t("Normal text")}
               </button>
               {([1, 2, 3] as const).map((l) => (
                 <button key={l} type="button" className={`pop-item nh nh${l} ${s.heading === l ? "on" : ""}`} onClick={() => (c().toggleHeading({ level: l }).run(), close())}>
-                  Heading {l}
+                  {t("Heading {n}", { n: l })}
                 </button>
               ))}
             </div>
           )}
         </Pop>
-        <Tb title="Bullet list" on={s.bullet} onClick={() => c().toggleBulletList().run()}>
+        <Tb title={t("Bullet list")} on={s.bullet} onClick={() => c().toggleBulletList().run()}>
           •≡
         </Tb>
-        <Tb title="Numbered list" on={s.ordered} onClick={() => c().toggleOrderedList().run()}>
+        <Tb title={t("Numbered list")} on={s.ordered} onClick={() => c().toggleOrderedList().run()}>
           1≡
         </Tb>
-        <Tb title="Checklist" on={s.task} onClick={() => c().toggleTaskList().run()}>
+        <Tb title={t("Checklist")} on={s.task} onClick={() => c().toggleTaskList().run()}>
           ☑
         </Tb>
-        <Pop title="Align" label={{ left: "⇤", center: "↔", right: "⇥", justify: "☰" }[s.align] + "▾"}>
+        <Pop title={t("Align")} label={{ left: "⇤", center: "↔", right: "⇥", justify: "☰" }[s.align] + "▾"}>
           {(close) => (
             <div className="row">
               {(["left", "center", "right", "justify"] as const).map((a) => (
-                <button key={a} type="button" className={`btn xs ${s.align === a ? "gold" : ""}`} onClick={() => (c().setTextAlign(a).run(), close())} aria-label={`Align ${a}`}>
+                <button key={a} type="button" className={`btn xs ${s.align === a ? "gold" : ""}`} onClick={() => (c().setTextAlign(a).run(), close())} aria-label={t({ left: "Align left", center: "Align center", right: "Align right", justify: "Align justify" }[a])}>
                   {{ left: "⇤", center: "↔", right: "⇥", justify: "☰" }[a]}
                 </button>
               ))}
@@ -322,7 +329,7 @@ function Toolbar({ editor, onPicture, onSketch, onVoice }: { editor: Editor; onP
           )}
         </Pop>
         <span className="tb-sep" />
-        <Pop title="Link" label="🔗" active={s.link} wide>
+        <Pop title={t("Link")} label="🔗" active={s.link} wide>
           {(close) => (
             <form
               className="col"
@@ -338,84 +345,84 @@ function Toolbar({ editor, onPicture, onSketch, onVoice }: { editor: Editor; onP
               <input className="input" autoFocus placeholder="https://…" defaultValue={s.href} onChange={(e) => setHref(e.target.value)} />
               <div className="row">
                 <button className="btn sm good" type="submit">
-                  Apply
+                  {t("Apply")}
                 </button>
                 {s.link && (
                   <button className="btn sm" type="button" onClick={() => (c().extendMarkRange("link").unsetLink().run(), close())}>
-                    Remove
+                    {t("Remove")}
                   </button>
                 )}
               </div>
-              <span className="tiny muted">Select some text first, or the address becomes the link text.</span>
+              <span className="tiny muted">{t("Select some text first, or the address becomes the link text.")}</span>
             </form>
           )}
         </Pop>
-        <Pop title="Insert" label="＋▾">
+        <Pop title={t("Insert")} label="＋▾">
           {(close) => (
             <div className="col" style={{ gap: 2 }}>
               <button type="button" className="pop-item" onClick={() => (c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), close())}>
-                ▦ Table
+                {t("▦ Table")}
               </button>
               <button type="button" className="pop-item" onClick={() => (c().toggleBlockquote().run(), close())}>
-                ❝ Quote
+                {t("❝ Quote")}
               </button>
               <button type="button" className="pop-item" onClick={() => (c().toggleCodeBlock().run(), close())}>
-                {"</>"} Code block
+                {t("</> Code block")}
               </button>
               <button type="button" className="pop-item" onClick={() => (c().toggleCode().run(), close())}>
-                ` Inline code
+                {t("` Inline code")}
               </button>
               <button type="button" className="pop-item" onClick={() => (c().setHorizontalRule().run(), close())}>
-                ― Divider
+                {t("― Divider")}
               </button>
               <button type="button" className="pop-item" onClick={() => (stamp({ hour: "2-digit", minute: "2-digit", hour12: false }), close())}>
-                🕐 Time now
+                {t("🕐 Time now")}
               </button>
               <button type="button" className="pop-item" onClick={() => (stamp({ weekday: "short", day: "numeric", month: "short", year: "numeric" }), close())}>
-                📅 Today's date
+                {t("📅 Today's date")}
               </button>
               <button type="button" className="pop-item" onClick={() => (c().unsetAllMarks().clearNodes().run(), close())}>
-                🧹 Clear formatting
+                {t("🧹 Clear formatting")}
               </button>
             </div>
           )}
         </Pop>
         <span className="tb-sep" />
-        <Tb title="Add photo" onClick={() => onPicture("photo")}>
+        <Tb title={t("Add photo")} onClick={() => onPicture("photo")}>
           📷
         </Tb>
-        <Tb title="Add picture as pixel art" onClick={() => onPicture("pixel")}>
+        <Tb title={t("Add picture as pixel art")} onClick={() => onPicture("pixel")}>
           👾
         </Tb>
-        <Tb title="Sketch" onClick={onSketch}>
+        <Tb title={t("Sketch")} onClick={onSketch}>
           ✏️
         </Tb>
-        <Tb title="Voice memo" onClick={onVoice}>
+        <Tb title={t("Voice memo")} onClick={onVoice}>
           🎙️
         </Tb>
       </div>
       {s.table && (
         <div className="tb-row table-tools">
-          <span className="tiny muted">Table:</span>
-          <Tb title="Add row below" onClick={() => c().addRowAfter().run()}>
-            ＋row
+          <span className="tiny muted">{t("Table:")}</span>
+          <Tb title={t("Add row below")} onClick={() => c().addRowAfter().run()}>
+            {t("＋row")}
           </Tb>
-          <Tb title="Add column right" onClick={() => c().addColumnAfter().run()}>
-            ＋col
+          <Tb title={t("Add column right")} onClick={() => c().addColumnAfter().run()}>
+            {t("＋col")}
           </Tb>
-          <Tb title="Delete row" onClick={() => c().deleteRow().run()}>
-            −row
+          <Tb title={t("Delete row")} onClick={() => c().deleteRow().run()}>
+            {t("−row")}
           </Tb>
-          <Tb title="Delete column" onClick={() => c().deleteColumn().run()}>
-            −col
+          <Tb title={t("Delete column")} onClick={() => c().deleteColumn().run()}>
+            {t("−col")}
           </Tb>
-          <Tb title="Header row on/off" onClick={() => c().toggleHeaderRow().run()}>
+          <Tb title={t("Header row on/off")} onClick={() => c().toggleHeaderRow().run()}>
             ▤
           </Tb>
-          <Tb title="Merge / split cells" onClick={() => c().mergeOrSplit().run()}>
+          <Tb title={t("Merge / split cells")} onClick={() => c().mergeOrSplit().run()}>
             ⊞
           </Tb>
-          <Tb title="Delete table" onClick={() => c().deleteTable().run()}>
+          <Tb title={t("Delete table")} onClick={() => c().deleteTable().run()}>
             🗑
           </Tb>
         </div>
@@ -428,8 +435,8 @@ function Toolbar({ editor, onPicture, onSketch, onVoice }: { editor: Editor; onP
 // The editor sheet
 // ---------------------------------------------------------------------------
 const MOODS = ["🤩", "😄", "🙂", "😐", "😕", "😢", "😡", "😴", "🤒"];
-const PAPER_LABEL: Record<string, string> = { plain: "Plain", lined: "Lined", grid: "Grid", dots: "Dots" };
-const REPEAT_LABEL: Record<string, string> = { daily: "Every day", weekly: "Every week", monthly: "Every month" };
+const PAPER_LABEL: Record<string, string> = { plain: N("Plain"), lined: N("Lined"), grid: N("Grid"), dots: N("Dots") };
+const REPEAT_LABEL: Record<string, string> = { daily: N("Every day"), weekly: N("Every week"), monthly: N("Every month") };
 
 interface Meta {
   notebook_id: number | null;
@@ -468,19 +475,20 @@ const at = (days: number, hour: number) => {
   return d.toISOString();
 };
 
-const PROMPT: PMNode = {
+/** Journal prompts, written into the entry in the app's language. */
+const prompt = (): PMNode => ({
   type: "doc",
   content: [
-    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "🌟 Today's wins" }] },
+    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: t("🌟 Today's wins") }] },
     { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph" }] }] },
-    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "🙏 Grateful for" }] },
+    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: t("🙏 Grateful for") }] },
     { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph" }] }] },
-    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "🌱 What I learned / felt" }] },
+    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: t("🌱 What I learned / felt") }] },
     { type: "paragraph" },
-    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "🎯 Tomorrow I will" }] },
+    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: t("🎯 Tomorrow I will") }] },
     { type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph" }] }] },
   ],
-};
+});
 
 export default function NoteEditor({
   data,
@@ -592,7 +600,7 @@ export default function NoteEditor({
         if (e instanceof ApiError && e.status === 409) setStatus("conflict");
         else {
           setStatus("error");
-          fx.error(`Couldn't save: ${(e as Error).message}`);
+          fx.error(t("Couldn't save: {error}", { error: (e as Error).message }));
         }
       }
     },
@@ -666,7 +674,7 @@ export default function NoteEditor({
       TaskItem.configure({ nested: true }),
       TableKit.configure({ table: { resizable: false } }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
-      Placeholder.configure({ placeholder: () => (journalRef.current ? "Dear diary… how was today?" : "Write something…") }),
+      Placeholder.configure({ placeholder: () => t(journalRef.current ? "Dear diary… how was today?" : "Write something…") }),
       MediaImage.configure({ editSketch: (media, done) => setTool({ kind: "sketch", from: media, done }) }),
       AudioClip,
     ],
@@ -712,7 +720,7 @@ export default function NoteEditor({
 
   const close = async () => {
     await flush({ sync: true });
-    if (Object.keys(pending.current).length && statusRef.current !== "saved" && !confirm("Some changes couldn't be saved. Close anyway?")) return;
+    if (Object.keys(pending.current).length && statusRef.current !== "saved" && !confirm(t("Some changes couldn't be saved. Close anyway?"))) return;
     onClose();
   };
   const closeRef = useRef(close);
@@ -753,7 +761,7 @@ export default function NoteEditor({
   const trash = async () => {
     if (idRef.current === null) return onClose();
     try {
-      const card = await act("trash", [`Moved to the trash (kept ${data.trash_days} days)`, "🗑️"]);
+      const card = await act("trash", [tp(data.trash_days, "Moved to the trash (kept {n} day)", "Moved to the trash (kept {n} days)"), "🗑️"]);
       if (card) onRemoved(card.id);
       onClose();
     } catch (e) {
@@ -762,7 +770,7 @@ export default function NoteEditor({
   };
   const duplicate = async () => {
     try {
-      const copy = await act("duplicate", ["Copied", "📑"]);
+      const copy = await act("duplicate", [t("Copied"), "📑"]);
       if (copy) onSaved(copy);
     } catch (e) {
       fx.error((e as Error).message);
@@ -772,7 +780,7 @@ export default function NoteEditor({
     change({ archived: meta.archived ? 0 : 1 });
     if (!meta.archived) {
       await flush({ sync: true });
-      fx.toast("Archived", "🗄️");
+      fx.toast(t("Archived"), "🗄️");
       onClose();
     }
   };
@@ -791,39 +799,39 @@ export default function NoteEditor({
   const goal = state.goals.find((x) => x.id === meta.goal_id);
   const sprint = state.sprints.find((x) => x.id === meta.sprint_id);
   const event = state.events.find((x) => x.id === meta.event_id);
-  const statusText = { saved: idRef.current ? "Saved ✓" : "", dirty: "Editing…", saving: "Saving…", error: "⚠ Not saved", conflict: "⚠ Changed elsewhere" }[status];
+  const statusText = { saved: idRef.current ? t("Saved ✓") : "", dirty: t("Editing…"), saving: t("Saving…"), error: t("⚠ Not saved"), conflict: t("⚠ Changed elsewhere") }[status];
   const goalWords = state.quests.find((q) => q.metric_key === "journal" && q.active)?.metric_value ?? state.metrics.find((m) => m.key === "journal")?.target ?? 30;
 
   if (!editor) return null;
   return (
     <div className="overlay note-overlay" onMouseDown={(e) => e.target === e.currentTarget && void close()}>
-      <div className={`note-sheet panel nc-${meta.color ?? "none"}`} role="dialog" aria-modal="true" aria-label={title || "Note"}>
+      <div className={`note-sheet panel nc-${meta.color ?? "none"}`} role="dialog" aria-modal="true" aria-label={title || t("Note")}>
         <div className="note-top">
-          <button className="btn xs" onClick={() => void close()} aria-label="Done">
-            ✓ Done
+          <button className="btn xs" onClick={() => void close()} aria-label={t("Done")}>
+            {t("✓ Done")}
           </button>
-          <select className="input nb-select" value={meta.notebook_id ?? ""} onChange={(e) => change({ notebook_id: Number(e.target.value) })} aria-label="Notebook">
+          <select className="input nb-select" value={meta.notebook_id ?? ""} onChange={(e) => change({ notebook_id: Number(e.target.value) })} aria-label={t("Notebook")}>
             {data.notebooks.map((n) => (
               <option key={n.id} value={n.id}>
-                {n.emoji} {n.name}
+                {n.emoji} {st(n.name)}
               </option>
             ))}
           </select>
-          <span className={`tiny save-state ${status}`}>{uploading ? "Uploading…" : statusText}</span>
+          <span className={`tiny save-state ${status}`}>{uploading ? t("Uploading…") : statusText}</span>
           <span className="grow" />
-          <Tb title={meta.pinned ? "Unpin" : "Pin to the top"} on={!!meta.pinned} onClick={() => change({ pinned: meta.pinned ? 0 : 1 })}>
+          <Tb title={t(meta.pinned ? "Unpin" : "Pin to the top")} on={!!meta.pinned} onClick={() => change({ pinned: meta.pinned ? 0 : 1 })}>
             📌
           </Tb>
         </div>
         {status === "conflict" && (
           <div className="alert gold" style={{ margin: "6px 10px" }}>
             <span className="big">⚠️</span>
-            <div className="grow small">This note was changed on another device. Which version do you want?</div>
+            <div className="grow small">{t("This note was changed on another device. Which version do you want?")}</div>
             <button className="btn xs" onClick={() => void resolveConflict(false)}>
-              Load theirs
+              {t("Load theirs")}
             </button>
             <button className="btn xs gold" onClick={() => void resolveConflict(true)}>
-              Keep mine
+              {t("Keep mine")}
             </button>
           </div>
         )}
@@ -837,7 +845,7 @@ export default function NoteEditor({
                 value={meta.journal_date ?? state.today}
                 max={state.today}
                 onChange={(e) => e.target.value && change({ journal_date: e.target.value })}
-                aria-label="Journal date"
+                aria-label={t("Journal date")}
               />
               <span className="small ink2 hide-sm">{prettyDate(meta.journal_date ?? state.today)}</span>
               <span className="grow" />
@@ -845,7 +853,7 @@ export default function NoteEditor({
             </div>
           )}
           {journal && (
-            <div className="mood-row" role="radiogroup" aria-label="Mood">
+            <div className="mood-row" role="radiogroup" aria-label={t("Mood")}>
               {MOODS.map((m) => (
                 <button key={m} type="button" role="radio" aria-checked={meta.mood === m} className={`mood ${meta.mood === m ? "on" : ""}`} onClick={() => change({ mood: meta.mood === m ? null : m })}>
                   {m}
@@ -856,7 +864,7 @@ export default function NoteEditor({
                   type="button"
                   className="btn xs violet"
                   onClick={() => {
-                    editor.commands.setContent(PROMPT);
+                    editor.commands.setContent(prompt());
                     // start typing in the first empty bullet
                     let at: number | null = null;
                     editor.state.doc.descendants((n, pos) => {
@@ -866,7 +874,7 @@ export default function NoteEditor({
                     editor.chain().focus(at ?? "end").run();
                   }}
                 >
-                  ✨ Prompts
+                  {t("✨ Prompts")}
                 </button>
               )}
             </div>
@@ -874,7 +882,7 @@ export default function NoteEditor({
           <input
             className={`note-title font-${meta.font}`}
             value={title}
-            placeholder={journal ? "Title (optional)" : "Title"}
+            placeholder={t(journal ? "Title (optional)" : "Title")}
             maxLength={200}
             onChange={(e) => (setTitle(e.target.value), queue({ title: e.target.value }))}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), editor.commands.focus("start"))}
@@ -882,7 +890,7 @@ export default function NoteEditor({
           <EditorContent editor={editor} className={`note-body font-${meta.font}`} />
           {!!(labelsOn.length || meta.remind_at || goal || sprint || event || meta.pin_today) && (
             <div className="note-chips">
-              {meta.pin_today ? <span className="chip warn">☀️ On Camp</span> : null}
+              {meta.pin_today ? <span className="chip warn">{t("☀️ On Camp")}</span> : null}
               {meta.remind_at && (
                 <span className="chip xp">
                   ⏰ {reminderLabel(meta.remind_at)}
@@ -905,80 +913,80 @@ export default function NoteEditor({
           )}
         </div>
         <div className="note-bottom">
-          <Pop title="Card colour" label="🎨" up>
+          <Pop title={t("Card colour")} label="🎨" up>
             {(closeP) => (
               <div className="swatches">
-                <button type="button" className={`swatch nc-none ${!meta.color ? "on" : ""}`} onClick={() => (change({ color: null }), closeP())} aria-label="No colour" />
+                <button type="button" className={`swatch nc-none ${!meta.color ? "on" : ""}`} onClick={() => (change({ color: null }), closeP())} aria-label={t("No colour")} />
                 {NOTE_COLORS.map((c) => (
-                  <button key={c} type="button" className={`swatch nc-${c} ${meta.color === c ? "on" : ""}`} onClick={() => (change({ color: c }), closeP())} aria-label={c} />
+                  <button key={c} type="button" className={`swatch nc-${c} ${meta.color === c ? "on" : ""}`} onClick={() => (change({ color: c }), closeP())} aria-label={colorName(c)} />
                 ))}
               </div>
             )}
           </Pop>
-          <Pop title="Paper" label="📄" up>
+          <Pop title={t("Paper")} label="📄" up>
             {(closeP) => (
               <div className="row wrap">
                 {PAPERS.map((p) => (
                   <button key={p} type="button" className={`paper-swatch paper-${p} ${meta.paper === p ? "on" : ""}`} onClick={() => (change({ paper: p }), closeP())}>
-                    {PAPER_LABEL[p]}
+                    {t(PAPER_LABEL[p])}
                   </button>
                 ))}
               </div>
             )}
           </Pop>
-          <Pop title="Note font" label="🔤" up>
+          <Pop title={t("Note font")} label="🔤" up>
             {(closeP) => (
               <div className="col" style={{ gap: 2 }}>
-                <span className="tiny muted">Font for the whole note</span>
+                <span className="tiny muted">{t("Font for the whole note")}</span>
                 {NOTE_FONTS.map((f) => (
                   // a whole note in "quest" follows the app font (Settings → Font)
                   <button key={f.id} type="button" className={`pop-item ${meta.font === f.id ? "on" : ""}`} style={{ fontFamily: f.id === "quest" ? "var(--font)" : f.css, fontSize: f.id === "arcade" ? 11 : 17 }} onClick={() => (change({ font: f.id }), closeP())}>
-                    {f.id === "quest" ? "App font" : f.label}
+                    {f.id === "quest" ? t("App font") : fontName(f)}
                   </button>
                 ))}
               </div>
             )}
           </Pop>
-          <Pop title="Labels" label="🏷" up wide active={meta.labels.length > 0}>
+          <Pop title={t("Labels")} label="🏷" up wide active={meta.labels.length > 0}>
             {() => <LabelPicker labels={data.labels} on={meta.labels} onToggle={(id) => change({ labels: meta.labels.includes(id) ? meta.labels.filter((x) => x !== id) : [...meta.labels, id] })} onCreate={createLabel} />}
           </Pop>
-          <Pop title="Reminder" label="⏰" up wide active={!!meta.remind_at}>
+          <Pop title={t("Reminder")} label="⏰" up wide active={!!meta.remind_at}>
             {(closeP) => (
               <div className="col">
-                <b className="small">Remind me (in the app)</b>
+                <b className="small">{t("Remind me (in the app)")}</b>
                 <div className="row wrap">
                   <button type="button" className="btn xs" onClick={() => change({ remind_at: at(0, 18) })}>
-                    Today 6 pm
+                    {t("Today 6 pm")}
                   </button>
                   <button type="button" className="btn xs" onClick={() => change({ remind_at: at(1, 8) })}>
-                    Tomorrow 8 am
+                    {t("Tomorrow 8 am")}
                   </button>
                   <button type="button" className="btn xs" onClick={() => change({ remind_at: at(7, 9) })}>
-                    In a week
+                    {t("In a week")}
                   </button>
                 </div>
-                <input type="datetime-local" className="input" value={toLocalInput(meta.remind_at)} onChange={(e) => change({ remind_at: e.target.value ? new Date(e.target.value).toISOString() : null })} aria-label="Reminder time" />
-                <select className="input" value={meta.remind_repeat ?? ""} onChange={(e) => change({ remind_repeat: e.target.value || null })} aria-label="Repeat">
-                  <option value="">Doesn't repeat</option>
+                <input type="datetime-local" className="input" value={toLocalInput(meta.remind_at)} onChange={(e) => change({ remind_at: e.target.value ? new Date(e.target.value).toISOString() : null })} aria-label={t("Reminder time")} />
+                <select className="input" value={meta.remind_repeat ?? ""} onChange={(e) => change({ remind_repeat: e.target.value || null })} aria-label={t("Repeat")}>
+                  <option value="">{t("Doesn't repeat")}</option>
                   {REPEATS.map((r) => (
                     <option key={r} value={r}>
-                      {REPEAT_LABEL[r]}
+                      {t(REPEAT_LABEL[r])}
                     </option>
                   ))}
                 </select>
                 {meta.remind_at && (
                   <button type="button" className="btn sm" onClick={() => (change({ remind_at: null, remind_repeat: null }), closeP())}>
-                    Remove reminder
+                    {t("Remove reminder")}
                   </button>
                 )}
               </div>
             )}
           </Pop>
-          <Pop title="Link to a goal, sprint or event" label="🔗" up wide active={!!(goal || sprint || event)}>
+          <Pop title={t("Link to a goal, sprint or event")} label="🔗" up wide active={!!(goal || sprint || event)}>
             {() => (
               <div className="col">
                 <label className="field">
-                  <span>🎯 Goal</span>
+                  <span>{t("🎯 Goal")}</span>
                   <select className="input" value={meta.goal_id ?? ""} onChange={(e) => change({ goal_id: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">—</option>
                     {state.goals.map((x) => (
@@ -989,7 +997,7 @@ export default function NoteEditor({
                   </select>
                 </label>
                 <label className="field">
-                  <span>⚔️ Sprint</span>
+                  <span>{t("⚔️ Sprint")}</span>
                   <select className="input" value={meta.sprint_id ?? ""} onChange={(e) => change({ sprint_id: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">—</option>
                     {state.sprints.map((x) => (
@@ -1000,7 +1008,7 @@ export default function NoteEditor({
                   </select>
                 </label>
                 <label className="field">
-                  <span>📅 Event</span>
+                  <span>{t("📅 Event")}</span>
                   <select className="input" value={meta.event_id ?? ""} onChange={(e) => change({ event_id: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">—</option>
                     {[...state.events].reverse().map((x) => (
@@ -1013,24 +1021,28 @@ export default function NoteEditor({
               </div>
             )}
           </Pop>
-          <Tb title={meta.pin_today ? "Remove from Camp" : "Show on Camp (Today)"} on={!!meta.pin_today} onClick={() => change({ pin_today: meta.pin_today ? 0 : 1 })}>
+          <Tb title={t(meta.pin_today ? "Remove from Camp" : "Show on Camp (Today)")} on={!!meta.pin_today} onClick={() => change({ pin_today: meta.pin_today ? 0 : 1 })}>
             ☀️
           </Tb>
           <span className="grow" />
-          <Pop title="More" label="⋯" up>
+          <Pop title={t("More")} label="⋯" up>
             {(closeP) => (
               <div className="col" style={{ gap: 2 }}>
                 <span className="tiny muted" style={{ padding: "2px 6px" }}>
-                  {countWords(editor.getText())} words{note ? ` · edited ${new Date(note.updated_at.replace(" ", "T") + "Z").toLocaleString("en-SG", { dateStyle: "medium", timeStyle: "short" })}` : ""}
+                  {note
+                    ? tp(countWords(editor.getText()), "{n} word · edited {when}", "{n} words · edited {when}", {
+                        when: new Date(note.updated_at.replace(" ", "T") + "Z").toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" }),
+                      })
+                    : tp(countWords(editor.getText()), "{n} word", "{n} words")}
                 </span>
                 <button type="button" className="pop-item" onClick={() => (closeP(), void archive())}>
-                  {meta.archived ? "📤 Unarchive" : "🗄️ Archive"}
+                  {t(meta.archived ? "📤 Unarchive" : "🗄️ Archive")}
                 </button>
                 <button type="button" className="pop-item" disabled={idRef.current === null} onClick={() => (closeP(), void duplicate())}>
-                  📑 Make a copy
+                  {t("📑 Make a copy")}
                 </button>
                 <button type="button" className="pop-item danger" onClick={() => (closeP(), void trash())}>
-                  🗑️ Move to trash
+                  {t("🗑️ Move to trash")}
                 </button>
               </div>
             )}
@@ -1078,7 +1090,7 @@ function LabelPicker({ labels, on, onToggle, onCreate }: { labels: NoteLabel[]; 
   const exact = labels.some((l) => l.name.toLowerCase() === name.trim().toLowerCase());
   return (
     <div className="col">
-      <input className="input" placeholder="Find or create a label…" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && !exact && (onCreate(name.trim()), setName(""))} />
+      <input className="input" placeholder={t("Find or create a label…")} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && !exact && (onCreate(name.trim()), setName(""))} />
       <div className="label-list">
         {match.map((l) => (
           <label key={l.id} className="check" style={{ margin: "2px 0" }}>
@@ -1086,11 +1098,11 @@ function LabelPicker({ labels, on, onToggle, onCreate }: { labels: NoteLabel[]; 
             <span className={`label-dot nc-${l.color ?? "none"}`} /> {l.name}
           </label>
         ))}
-        {!labels.length && !name && <span className="small muted">No labels yet. Type one above.</span>}
+        {!labels.length && !name && <span className="small muted">{t("No labels yet. Type one above.")}</span>}
       </div>
       {name.trim() && !exact && (
         <button type="button" className="btn sm good" onClick={() => (onCreate(name.trim()), setName(""))}>
-          ＋ Create “{name.trim()}”
+          {t("＋ Create “{name}”", { name: name.trim() })}
         </button>
       )}
     </div>

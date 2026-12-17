@@ -1,7 +1,9 @@
 // Repeat schedules beyond "these weekdays": every N days, every N weeks on some weekdays,
 // monthly on a day (e.g. the 26th), monthly on the Nth weekday (e.g. 2nd Sunday), yearly.
 // Dailies use them as "due on these days"; to-dos use them to create their next occurrence.
-import { addDays, daysBetween, isDue, weekday, weekStart, WEEKDAY_SHORT } from "./dates";
+// The words (descriptions, problems) come out in the app's language; the Worker's stay English.
+import { addDays, daysBetween, isDue, weekday, weekdayShort, weekStart } from "./dates";
+import { getLang, N, t } from "./i18n";
 
 export type Repeat =
   | { t: "days"; n: number; from: string }
@@ -33,26 +35,26 @@ export function parseRepeat(raw: unknown): Repeat | null {
 
 /** Why a schedule is malformed (null if fine). */
 export function repeatProblem(raw: unknown): string | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "must be an object";
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return t("must be an object");
   const r = raw as Record<string, unknown>;
   const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
-  if (!REPEAT_TYPES.includes(r.t as never)) return `unknown repeat type "${r.t}"`;
-  if (typeof r.from !== "string" || !DATE.test(r.from)) return "needs a start date";
+  if (!REPEAT_TYPES.includes(r.t as never)) return t('unknown repeat type "{type}"', { type: String(r.t) });
+  if (typeof r.from !== "string" || !DATE.test(r.from)) return t("needs a start date");
   switch (r.t) {
     case "days":
-      return int(r.n, 1, 365) ? null : "every 1–365 days";
+      return int(r.n, 1, 365) ? null : t("every 1–365 days");
     case "weeks":
-      if (!int(r.n, 1, 52)) return "every 1–52 weeks";
-      return typeof r.days === "string" && /^[01]{7}$/.test(r.days) && r.days.includes("1") ? null : "pick at least one weekday";
+      if (!int(r.n, 1, 52)) return t("every 1–52 weeks");
+      return typeof r.days === "string" && /^[01]{7}$/.test(r.days) && r.days.includes("1") ? null : t("pick at least one weekday");
     case "monthday":
-      if (!int(r.n, 1, 12)) return "every 1–12 months";
-      return int(r.day, 1, 31) || r.day === -1 ? null : "day must be 1–31 or last";
+      if (!int(r.n, 1, 12)) return t("every 1–12 months");
+      return int(r.day, 1, 31) || r.day === -1 ? null : t("day must be 1–31 or last");
     case "monthweek":
-      if (!int(r.n, 1, 12)) return "every 1–12 months";
-      if (!(int(r.week, 1, 4) || r.week === -1)) return "week must be 1st–4th or last";
-      return int(r.weekday, 0, 6) ? null : "pick a weekday";
+      if (!int(r.n, 1, 12)) return t("every 1–12 months");
+      if (!(int(r.week, 1, 4) || r.week === -1)) return t("week must be 1st–4th or last");
+      return int(r.weekday, 0, 6) ? null : t("pick a weekday");
     case "yearly":
-      return int(r.month, 1, 12) && int(r.day, 1, 31) ? null : "pick a month and day";
+      return int(r.month, 1, 12) && int(r.day, 1, 31) ? null : t("pick a month and day");
   }
   return null;
 }
@@ -93,25 +95,42 @@ export const questDue = (q: { days: string; repeat_rule?: string | null }, date:
   return r ? occursOn(r, date) : isDue(q.days, date);
 };
 
-const ORD = ["", "1st", "2nd", "3rd", "4th"];
-const nth = (n: number) => (n === 1 ? "" : ` ${n}`);
-const dayNth = (d: number) => (d === -1 ? "last day" : `${d}${d % 10 === 1 && d !== 11 ? "st" : d % 10 === 2 && d !== 12 ? "nd" : d % 10 === 3 && d !== 13 ? "rd" : "th"}`);
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Week of the month: "2nd" (Sunday) / "第2个"; index 0 is unused. */
+const ORD = ["", N("1st"), N("2nd"), N("3rd"), N("4th")];
+/** Day of the month: "26th" / "26日". */
+const DAY_ORD = { st: N("{n}st"), nd: N("{n}nd"), rd: N("{n}rd"), th: N("{n}th") };
+const dayNth = (d: number) => {
+  if (d === -1) return t("last day");
+  const suffix = d % 10 === 1 && d !== 11 ? "st" : d % 10 === 2 && d !== 12 ? "nd" : d % 10 === 3 && d !== 13 ? "rd" : "th";
+  return t(DAY_ORD[suffix], { n: d });
+};
+const MONTHS = [N("Jan"), N("Feb"), N("Mar"), N("Apr"), N("May"), N("Jun"), N("Jul"), N("Aug"), N("Sep"), N("Oct"), N("Nov"), N("Dec")];
+/** "Mon, Wed" / "周一、周三" */
+const dayList = (mask: string) =>
+  [0, 1, 2, 3, 4, 5, 6]
+    .filter((i) => mask[i] === "1")
+    .map((i) => weekdayShort(i))
+    .join(getLang() === "zh" ? "、" : ", ");
 
-/** "Every 2 weeks on Sun", "Monthly on the 26th", "Every month on the 2nd Sun"… */
+/** "Every 2 weeks on Sun", "Monthly on the 26th", "Every month on the 2nd Sun"… in the app's language. */
 export function describeRepeat(r: Repeat): string {
   switch (r.t) {
     case "days":
-      return r.n === 1 ? "Every day" : `Every ${r.n} days`;
+      return r.n === 1 ? t("Every day") : t("Every {n} days", { n: r.n });
     case "weeks": {
-      const days = WEEKDAY_SHORT.filter((_, i) => r.days[i] === "1").join(", ");
-      return r.n === 1 ? `Every week on ${days}` : r.n === 2 ? `Every other week on ${days}` : `Every ${r.n} weeks on ${days}`;
+      const days = dayList(r.days);
+      if (r.n === 1) return t("Every week on {days}", { days });
+      return r.n === 2 ? t("Every other week on {days}", { days }) : t("Every {n} weeks on {days}", { n: r.n, days });
     }
-    case "monthday":
-      return `${r.n === 1 ? "Monthly" : `Every${nth(r.n)} months`} on the ${dayNth(r.day)}`;
-    case "monthweek":
-      return `${r.n === 1 ? "Monthly" : `Every${nth(r.n)} months`} on the ${r.week === -1 ? "last" : ORD[r.week]} ${WEEKDAY_SHORT[r.weekday]}`;
+    case "monthday": {
+      const day = dayNth(r.day);
+      return r.n === 1 ? t("Monthly on the {day}", { day }) : t("Every {n} months on the {day}", { n: r.n, day });
+    }
+    case "monthweek": {
+      const vars = { n: r.n, week: t(r.week === -1 ? "last" : ORD[r.week]), weekday: weekdayShort(r.weekday) };
+      return r.n === 1 ? t("Monthly on the {week} {weekday}", vars) : t("Every {n} months on the {week} {weekday}", vars);
+    }
     case "yearly":
-      return `Yearly on ${r.day} ${MONTHS[r.month - 1]}`;
+      return t("Yearly on {day} {month}", { day: r.day, month: t(MONTHS[r.month - 1]) });
   }
 }

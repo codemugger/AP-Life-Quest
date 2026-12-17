@@ -2,9 +2,11 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { addDays, daysBetween, prettyDate } from "../../shared/dates";
 import { drainHp, priorityOf } from "../../shared/priority";
+import { DIFFICULTY } from "../../shared/rules";
 import { describeRepeat, parseRepeat } from "../../shared/schedule";
 import type { Metric, Quest } from "../../shared/types";
 import { api, g } from "../api";
+import { st, t, tx } from "../i18n";
 import { useGame } from "../store";
 import { Check } from "../sprites";
 import { doneOn, fmt, relDay, valueOn, weekCount } from "../util";
@@ -53,7 +55,7 @@ export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?:
   if (q.type === "daily" || q.type === "todo") {
     if (metric && !done)
       button = (
-        <button className={`qcheck ${mine ? "busy" : ""}`} disabled={busy} onClick={() => setPrompt("metric")} aria-label={`Log ${metric.name}`}>
+        <button className={`qcheck ${mine ? "busy" : ""}`} disabled={busy} onClick={() => setPrompt("metric")} aria-label={t("Log {name}", { name: metric.name })}>
           <span style={{ fontSize: 20 }}>{metric.emoji}</span>
         </button>
       );
@@ -63,7 +65,7 @@ export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?:
           className={`qcheck ${done ? (logs[0]?.auto ? "auto" : "on") : ""} ${mine ? "busy" : ""}`}
           disabled={busy}
           onClick={() => (done ? (logs[0]?.auto ? setPrompt("metric") : undo()) : complete())}
-          aria-label={done ? `Undo ${q.title}` : `Complete ${q.title}`}
+          aria-label={done ? t("Undo {title}", { title: q.title }) : t("Complete {title}", { title: q.title })}
           aria-pressed={done}
         >
           {done && <Check scale={3} />}
@@ -73,7 +75,7 @@ export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?:
     button = (
       <div className="row" style={{ gap: 2 }}>
         {logs.length > 0 && (
-          <button className="btn xs" onClick={undo} disabled={busy} aria-label="Undo one">
+          <button className="btn xs" onClick={undo} disabled={busy} aria-label={t("Undo one")}>
             ↩
           </button>
         )}
@@ -86,7 +88,7 @@ export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?:
     button = (
       <div className="row" style={{ gap: 2 }}>
         {logs.length > 0 && (
-          <button className="btn xs" onClick={undo} disabled={busy} aria-label="Undo last">
+          <button className="btn xs" onClick={undo} disabled={busy} aria-label={t("Undo last")}>
             ↩
           </button>
         )}
@@ -100,7 +102,7 @@ export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?:
   const weekN = q.type === "weekly" ? weekCount(state, q.id, date) : 0;
   return (
     <div className={`quest ${done && (q.type === "daily" || q.type === "todo") ? "done" : ""} ${bad ? "bad-habit" : ""}`}>
-      <button className="q-emoji" onClick={() => setPrompt("card")} aria-label={`About ${q.title}`}>
+      <button className="q-emoji" onClick={() => setPrompt("card")} aria-label={t("About {title}", { title: q.title })}>
         <IconOrEmoji images={q.images} emoji={q.emoji} size={32} />
       </button>
       <div className="q-body">
@@ -114,7 +116,7 @@ export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?:
           ) : (
             <RewardChips ap={q.ap} xp={q.xp} hp={q.type === "daily" || q.type === "weekly" ? q.hp_penalty : 0} />
           )}
-          {q.unit && <span className="chip">per {q.unit}</span>}
+          {q.unit && <span className="chip">{t("per {unit}", { unit: st(q.unit) })}</span>}
           {metric && q.metric_op !== "logged" && threshold !== null && threshold !== undefined && (
             <span className="chip">
               {metric.emoji} {q.metric_op} {fmt(threshold, metric.decimals)} {metric.unit}
@@ -127,21 +129,21 @@ export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?:
           )}
           {q.type === "weekly" && (
             <span className={`chip ${weekN >= q.weekly_target ? "good" : ""}`}>
-              {weekN}/{q.weekly_target} this week
+              {t("{n}/{target} this week", { n: weekN, target: q.weekly_target })}
             </span>
           )}
-          {q.type === "habit" && logs.length > 0 && <span className="chip">×{logs.reduce((a, l) => a + l.qty, 0)} today</span>}
+          {q.type === "habit" && logs.length > 0 && <span className="chip">{t("×{n} today", { n: logs.reduce((a, l) => a + l.qty, 0) })}</span>}
           {streak >= 2 && <span className="chip warn">🔥{streak}</span>}
           {q.type === "todo" && state.promises.some((p) => p.quest_id === q.id && p.date === state.today) && (
-            <span className="chip promise" title={`Promised for today: +${Math.round(state.settings.promise_bonus * 100)}% if you finish it today`}>
-              🎯 promised
+            <span className="chip promise" title={t("Promised for today: +{pct}% if you finish it today", { pct: Math.round(state.settings.promise_bonus * 100) })}>
+              {t("🎯 promised")}
             </span>
           )}
           {q.type === "todo" && <TodoChips q={q} done={done} today={state.today} />}
           {repeat && (q.type === "todo" || q.type === "daily") && <span className="chip">🔁 {describeRepeat(repeat)}</span>}
           {onEdit && (
-            <button className="linkbtn" onClick={onEdit} aria-label={`Edit ${q.title}`}>
-              edit
+            <button className="linkbtn" onClick={onEdit} aria-label={t("Edit {title}", { title: q.title })}>
+              {t("edit")}
             </button>
           )}
         </div>
@@ -171,18 +173,18 @@ function TodoChips({ q, done, today }: { q: Quest; done: boolean; today: string 
   return (
     <>
       {p && (
-        <span className={`chip prio prio-${q.priority}`} title={p.quadrant}>
-          {p.emoji} {p.label}
+        <span className={`chip prio prio-${q.priority}`} title={t(p.quadrant)}>
+          {p.emoji} {t(p.label)}
         </span>
       )}
-      {q.due_date && !done && <span className={`chip ${overdue ? "bad" : q.due_date === today ? "warn" : ""}`}>{overdue ? `⏰ ${-daysBetween(today, q.due_date)}d overdue` : `due ${relDay(q.due_date, today)}`}</span>}
+      {q.due_date && !done && <span className={`chip ${overdue ? "bad" : q.due_date === today ? "warn" : ""}`}>{overdue ? t("⏰ {n}d overdue", { n: -daysBetween(today, q.due_date) }) : t("due {when}", { when: relDay(q.due_date, today) })}</span>}
       {stakes && !overdue && (
-        <span className="chip hp" title="Lost if the deadline passes">
-          −{q.hp_penalty} HP{p.fine ? ` −${q.ap} AP` : ""} if late
+        <span className="chip hp" title={t("Lost if the deadline passes")}>
+          {t(p.fine ? "−{hp} HP −{ap} AP if late" : "−{hp} HP if late", { hp: q.hp_penalty, ap: q.ap })}
         </span>
       )}
-      {stakes && overdue && p.drain && <span className="chip hp">−{drainHp(q.hp_penalty)} HP/day · half pay</span>}
-      {!done && q.due_date && p?.early && q.due_date > today && <span className="chip ap">+25% early</span>}
+      {stakes && overdue && p.drain && <span className="chip hp">{t("−{hp} HP/day · half pay", { hp: drainHp(q.hp_penalty) })}</span>}
+      {!done && q.due_date && p?.early && q.due_date > today && <span className="chip ap">{t("+25% early")}</span>}
     </>
   );
 }
@@ -191,10 +193,10 @@ function TodoChips({ q, done, today }: { q: Quest; done: boolean; today: string 
 function QuestCard({ q, onClose, onEdit }: { q: Quest; onClose: () => void; onEdit?: () => void }) {
   const prio = priorityOf(q.priority);
   const kind = {
-    daily: "Daily quest",
-    weekly: `Weekly quest · ${q.weekly_target}× a week`,
-    habit: q.polarity < 0 ? "Bad habit" : "Habit",
-    todo: prio ? `To-do · ${prio.emoji} ${prio.label}` : "To-do",
+    daily: t("Daily quest"),
+    weekly: t("Weekly quest · {n}× a week", { n: q.weekly_target }),
+    habit: t(q.polarity < 0 ? "Bad habit" : "Habit"),
+    todo: prio ? t("To-do · {priority}", { priority: `${prio.emoji} ${t(prio.label)}` }) : t("To-do"),
   }[q.type];
   return (
     <Modal
@@ -204,11 +206,11 @@ function QuestCard({ q, onClose, onEdit }: { q: Quest; onClose: () => void; onEd
         <>
           {onEdit && (
             <button className="btn" onClick={() => (onClose(), onEdit())}>
-              ✎ Edit
+              {t("✎ Edit")}
             </button>
           )}
           <button className="btn primary" onClick={onClose}>
-            OK
+            {t("OK")}
           </button>
         </>
       }
@@ -220,8 +222,8 @@ function QuestCard({ q, onClose, onEdit }: { q: Quest; onClose: () => void; onEd
         <h3 className="qc-title">{q.title}</h3>
         <div className="row wrap" style={{ justifyContent: "center" }}>
           {q.polarity < 0 ? <RewardChips ap={q.ap} hp={q.hp_penalty} bad /> : <RewardChips ap={q.ap} xp={q.xp} hp={q.type === "daily" || q.type === "weekly" ? q.hp_penalty : 0} />}
-          {q.unit && <span className="chip">per {q.unit}</span>}
-          <span className="chip">{q.difficulty}</span>
+          {q.unit && <span className="chip">{t("per {unit}", { unit: st(q.unit) })}</span>}
+          <span className="chip">{t(DIFFICULTY[q.difficulty]?.label ?? q.difficulty)}</span>
         </div>
       </div>
       <Rich text={q.notes} />
@@ -231,7 +233,7 @@ function QuestCard({ q, onClose, onEdit }: { q: Quest; onClose: () => void; onEd
           <LinkButton href={q.link} />
         </div>
       )}
-      {!q.notes && !q.link && <p className="small muted">Tip: add notes, pictures or a link (e.g. a workout video) by editing this quest.</p>}
+      {!q.notes && !q.link && <p className="small muted">{t("Tip: add notes, pictures or a link (e.g. a workout video) by editing this quest.")}</p>}
     </Modal>
   );
 }
@@ -245,21 +247,21 @@ function QtyPrompt({ q, onClose, onSubmit }: { q: Quest; onClose: () => void; on
       actions={
         <>
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button className="btn good" onClick={() => Number(v) > 0 && onSubmit(Number(v))}>
-            Log it
+            {t("Log it")}
           </button>
         </>
       }
     >
-      <Field label={`How many ${q.unit}?`} help={`${q.ap} AP per ${q.unit}`}>
+      <Field label={t("How many {unit}?", { unit: st(q.unit) ?? "" })} help={t("{ap} AP per {unit}", { ap: q.ap, unit: st(q.unit) ?? "" })}>
         <input className="input" type="number" inputMode="decimal" step="0.25" value={v} onChange={(e) => setV(e.target.value)} autoFocus />
       </Field>
       <div className="row wrap">
         {[0.5, 1, 1.5, 2, 3].map((n) => (
           <button key={n} className="btn sm" onClick={() => onSubmit(n)}>
-            {n} {q.unit}
+            {n} {st(q.unit)}
           </button>
         ))}
       </div>
@@ -303,7 +305,7 @@ export function LogValue({ metric, date, onClose, fixedDay = false }: { metric: 
       onClose();
     } catch {}
   };
-  const label = day === state.today ? "today" : day === addDays(state.today, -1) ? "yesterday" : prettyDate(day);
+  const label = day === state.today ? t("today") : day === addDays(state.today, -1) ? t("yesterday") : prettyDate(day);
   return (
     <Modal
       title={`${metric.emoji} ${metric.name} · ${label}`}
@@ -312,37 +314,50 @@ export function LogValue({ metric, date, onClose, fixedDay = false }: { metric: 
         <>
           {current !== null && (
             <button className="btn danger sm" style={{ marginRight: "auto" }} onClick={() => save(null)}>
-              Clear
+              {t("Clear")}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button className="btn good" disabled={busy || v === "" || (!loaded && old?.day !== day)} onClick={() => v !== "" && save(Number(v))}>
-            {add ? "Add" : "Save"}
+            {t(add ? "Add" : "Save")}
           </button>
         </>
       }
     >
       {!fixedDay && (
-        <Field label="Day">
+        <Field label={t("Day")}>
           <div className="row wrap" style={{ gap: 6 }}>
-            <input className="input" type="date" max={state.today} value={day} onChange={(e) => e.target.value && e.target.value <= state.today && setDay(e.target.value)} style={{ maxWidth: 180 }} aria-label="Day" />
+            <input className="input" type="date" max={state.today} value={day} onChange={(e) => e.target.value && e.target.value <= state.today && setDay(e.target.value)} style={{ maxWidth: 180 }} aria-label={t("Day")} />
             {[state.today, addDays(state.today, -1)].map((d) => (
               <button key={d} className={`btn xs ${day === d ? "primary" : ""}`} onClick={() => setDay(d)}>
-                {d === state.today ? "Today" : "Yesterday"}
+                {t(d === state.today ? "Today" : "Yesterday")}
               </button>
             ))}
           </div>
         </Field>
       )}
-      {closedDay && <p className="tiny ink2" style={{ marginTop: -4 }}>📜 That day is closed: this goes into your history and charts (no quests or AP).</p>}
-      {add && current !== null && (
-        <p className="small ink2">
-          So far: <b>{fmt(current, metric.decimals)} {metric.unit}</b>. Enter an amount to add (negative to correct).
+      {closedDay && (
+        <p className="tiny ink2" style={{ marginTop: -4 }}>
+          {t("📜 That day is closed: this goes into your history and charts (no quests or AP).")}
         </p>
       )}
-      <Field label={`${add ? "Add" : "Value"} (${metric.unit})`} help={metric.target ? `Target: ${fmt(metric.target, metric.decimals)} ${metric.unit}` : undefined}>
+      {add && current !== null && (
+        <p className="small ink2">
+          {tx("So far: {total}. Enter an amount to add (negative to correct).", {
+            total: (
+              <b>
+                {fmt(current, metric.decimals)} {metric.unit}
+              </b>
+            ),
+          })}
+        </p>
+      )}
+      <Field
+        label={t(add ? "Add ({unit})" : "Value ({unit})", { unit: metric.unit })}
+        help={metric.target ? t("Target: {value} {unit}", { value: fmt(metric.target, metric.decimals), unit: metric.unit }) : undefined}
+      >
         <input
           className="input"
           type="number"
@@ -365,7 +380,7 @@ export function LogValue({ metric, date, onClose, fixedDay = false }: { metric: 
       )}
       {add && current !== null && (
         <button className="linkbtn" onClick={() => save(Number(v || current), "set")}>
-          Replace the day's total with this number instead
+          {t("Replace the day's total with this number instead")}
         </button>
       )}
     </Modal>

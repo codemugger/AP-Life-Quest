@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { mediaUrl, uploadMedia } from "../../api";
 import { useFx } from "../../fx";
+import { t } from "../../i18n";
 import { Modal } from "../ui";
 
 const INKS = ["#2d2142", "#e5484d", "#ff8a3d", "#f5c400", "#23a86b", "#2f8fdd", "#7c5cff", "#ff6fae", "#ffffff"];
@@ -118,7 +119,7 @@ export function SketchPad({ from, onDone, onClose }: { from?: number | null; onD
         o.fillRect(0, 0, out.width, out.height);
       }
       o.drawImage(c, 0, 0);
-      const blob = (type: string) => new Promise<Blob>((ok, fail) => out.toBlob((b) => (b ? ok(b) : fail(new Error("Couldn't save the sketch"))), type, 0.86));
+      const blob = (type: string) => new Promise<Blob>((ok, fail) => out.toBlob((b) => (b ? ok(b) : fail(new Error(t("Couldn't save the sketch")))), type, 0.86));
       let b = await blob("image/png");
       if (b.size > 1_400_000) {
         o.globalCompositeOperation = "destination-over";
@@ -136,24 +137,24 @@ export function SketchPad({ from, onDone, onClose }: { from?: number | null; onD
   };
 
   return (
-    <Modal title="✏️ Sketch" wide onClose={() => (!dirty || confirm("Throw this sketch away?")) && onClose()}>
+    <Modal title={t("✏️ Sketch")} wide onClose={() => (!dirty || confirm(t("Throw this sketch away?"))) && onClose()}>
       <div className="sketch-tools row wrap">
         {INKS.map((c) => (
-          <button key={c} type="button" className={`ink-btn ${ink === c && !erase ? "on" : ""}`} style={{ background: c }} onClick={() => (setInk(c), setErase(false))} aria-label={`Ink ${c}`} />
+          <button key={c} type="button" className={`ink-btn ${ink === c && !erase ? "on" : ""}`} style={{ background: c }} onClick={() => (setInk(c), setErase(false))} aria-label={t("Ink {color}", { color: c })} />
         ))}
         <span className="grow" />
         {SIZES.map((s) => (
-          <button key={s} type="button" className={`btn xs ${size === s ? "gold" : ""}`} onClick={() => setSize(s)} aria-label={`Pen size ${s}`}>
+          <button key={s} type="button" className={`btn xs ${size === s ? "gold" : ""}`} onClick={() => setSize(s)} aria-label={t("Pen size {n}", { n: s })}>
             <span className="dot" style={{ width: s + 4, height: s + 4 }} />
           </button>
         ))}
-        <button type="button" className={`btn xs ${erase ? "gold" : ""}`} onClick={() => setErase(!erase)} title="Eraser">
+        <button type="button" className={`btn xs ${erase ? "gold" : ""}`} onClick={() => setErase(!erase)} title={t("Eraser")}>
           🧽
         </button>
-        <button type="button" className="btn xs" onClick={doUndo} title="Undo">
+        <button type="button" className="btn xs" onClick={doUndo} title={t("Undo")}>
           ↶
         </button>
-        <button type="button" className="btn xs" onClick={clear} title="Clear">
+        <button type="button" className="btn xs" onClick={clear} title={t("Clear")}>
           🗑
         </button>
       </div>
@@ -162,14 +163,14 @@ export function SketchPad({ from, onDone, onClose }: { from?: number | null; onD
       </div>
       <div className="row between wrap" style={{ marginTop: 10 }}>
         <label className="check" style={{ margin: 0 }}>
-          <input type="checkbox" checked={paper} onChange={(e) => setPaper(e.target.checked)} /> Paper background
+          <input type="checkbox" checked={paper} onChange={(e) => setPaper(e.target.checked)} /> {t("Paper background")}
         </label>
         <div className="row">
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button className="btn good" onClick={save} disabled={busy}>
-            {busy ? "Saving…" : "✓ Done"}
+            {t(busy ? "Saving…" : "✓ Done")}
           </button>
         </div>
       </div>

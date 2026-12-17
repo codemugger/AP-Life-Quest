@@ -1,6 +1,7 @@
 // Rich notes are stored as editor (TipTap / ProseMirror) JSON. The server keeps only the nodes,
 // marks and attribute values listed here, so a note can never carry markup, scripts or odd styles,
 // and the board renders previews from the same whitelist without loading the editor.
+import { N } from "./i18n";
 
 export interface PMMark {
   type: string;
@@ -16,19 +17,19 @@ export interface PMNode {
 
 /** Fonts you can pick for a whole note or a selection. `css` is what the editor stores. */
 export const NOTE_FONTS = [
-  { id: "quest", label: "Pixel", css: "Quest, system-ui, sans-serif" },
-  { id: "arcade", label: "Arcade", css: '"Press Start 2P", monospace' },
-  { id: "sans", label: "Clean", css: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-  { id: "serif", label: "Serif", css: 'Georgia, "Times New Roman", serif' },
-  { id: "mono", label: "Mono", css: "ui-monospace, Consolas, monospace" },
-  { id: "hand", label: "Handwritten", css: '"Patrick Hand", "Comic Sans MS", cursive' },
+  { id: "quest", label: N("Pixel"), css: "Quest, system-ui, sans-serif" },
+  { id: "arcade", label: N("Arcade"), css: '"Press Start 2P", monospace' },
+  { id: "sans", label: N("Clean"), css: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
+  { id: "serif", label: N("Serif"), css: 'Georgia, "Times New Roman", serif' },
+  { id: "mono", label: N("Mono"), css: "ui-monospace, Consolas, monospace" },
+  { id: "hand", label: N("Handwritten"), css: '"Patrick Hand", "Comic Sans MS", cursive' },
 ] as const;
 
 export const FONT_SIZES = [
-  { id: "0.85em", label: "Small" },
-  { id: "1.25em", label: "Large" },
-  { id: "1.6em", label: "Huge" },
-  { id: "2.2em", label: "Giant" },
+  { id: "0.85em", label: N("Small") },
+  { id: "1.25em", label: N("Large") },
+  { id: "1.6em", label: N("Huge") },
+  { id: "2.2em", label: N("Giant") },
 ] as const;
 
 /** Text colours and highlighter pens are CSS variables, so they adapt to day/night themes. */
@@ -224,7 +225,7 @@ export function summarize(doc: PMNode, opts: { blocks?: number; chars?: number }
     .trim();
   return {
     text,
-    words: (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu) ?? []).length,
+    words: countWords(text),
     media: [...media],
     images,
     audio,
@@ -264,5 +265,9 @@ export function previewOf(doc: PMNode, maxBlocks: number, maxChars: number): PMN
   return cut(doc) ?? emptyDoc();
 }
 
-/** Words in some plain text (used for titles). */
-export const countWords = (s: string) => (s.match(/[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu) ?? []).length;
+/**
+ * Words in some plain text. Chinese and Japanese are written without spaces, so each character
+ * counts as a word there (the usual way to count 字); everything else counts runs of letters.
+ */
+const WORD = /[\p{Script=Han}぀-ヿ]|(?:(?![\p{Script=Han}぀-ヿ])[\p{L}\p{N}])(?:(?![\p{Script=Han}぀-ヿ])[\p{L}\p{N}'’_-])*/gu;
+export const countWords = (s: string) => (s.match(WORD) ?? []).length;

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { prettyDate } from "../../shared/dates";
 import { priceOf, unitPrice, voucherApplies } from "../../shared/pricing";
 import type { ShopItem, Voucher } from "../../shared/types";
+import { N, st, t } from "../i18n";
 import { useGame } from "../store";
 import { Coin } from "../sprites";
 import { Editor } from "../components/Editor";
@@ -12,6 +13,7 @@ import { Empty, Field, HelpLink, Modal, Panel, Tabs } from "../components/ui";
 import { fmt, fmtAP, inventoryOf, relDay } from "../util";
 
 type Tab = "shop" | "bag" | "vouchers" | "court" | "history";
+const USED_UP = N("used up for this period");
 
 export default function Shop({ sub }: { sub?: string }) {
   const { state } = useGame();
@@ -23,23 +25,23 @@ export default function Shop({ sub }: { sub?: string }) {
   return (
     <>
       <div className="page-head">
-        <h1>🛒 AP Shop <HelpLink to="shop" /></h1>
+        <h1>{t("🛒 AP Shop")} <HelpLink to="shop" /></h1>
         <span className="coin-count" style={{ fontSize: 14 }}>
           <Coin scale={3} /> {fmtAP(state.player.ap)} AP
         </span>
       </div>
       <Tabs<Tab>
         value={tab}
-        onChange={(t) => {
-          setTab(t);
-          history.replaceState(null, "", `#/shop/${t}`);
+        onChange={(id) => {
+          setTab(id);
+          history.replaceState(null, "", `#/shop/${id}`);
         }}
         tabs={[
-          { id: "shop", label: "Shop" },
-          { id: "bag", label: "Bag", badge: bagCount },
-          { id: "vouchers", label: "Vouchers" },
-          { id: "court", label: "⚖️ Court", badge: state.obligations.length },
-          { id: "history", label: "History" },
+          { id: "shop", label: t("Shop") },
+          { id: "bag", label: t("Bag"), badge: bagCount },
+          { id: "vouchers", label: t("Vouchers") },
+          { id: "court", label: t("⚖️ Court"), badge: state.obligations.length },
+          { id: "history", label: t("History") },
         ]}
       />
       {tab === "shop" && <ShopTab onBuy={setBuy} onEdit={(row) => setEdit({ entity: "shop_items", row })} />}
@@ -60,7 +62,7 @@ function ShopTab({ onBuy, onEdit }: { onBuy: (i: ShopItem) => void; onEdit: (r: 
   return (
     <>
       {cats.map((cat) => (
-        <Panel key={cat} title={cat}>
+        <Panel key={cat} title={st(cat)}>
           <div className="cards">
             {items
               .filter((i) => i.category === cat)
@@ -78,16 +80,16 @@ function ShopTab({ onBuy, onEdit }: { onBuy: (i: ShopItem) => void; onEdit: (r: 
                       <Coin scale={2} /> {fmt(price)}
                     </div>
                     <div className="row wrap" style={{ justifyContent: "center" }}>
-                      {i.tax !== 1 && <span className="chip warn">{fmt(i.base_price)} ×{i.tax} tax</span>}
-                      {!i.voucher_ok && <span className="chip bad">no vouchers</span>}
-                      {i.trigger_metric && <span className="chip">auto-required</span>}
-                      {owned > 0 && <span className="chip good">own {owned}</span>}
+                      {i.tax !== 1 && <span className="chip warn">{t("{price} ×{tax} tax", { price: fmt(i.base_price), tax: i.tax })}</span>}
+                      {!i.voucher_ok && <span className="chip bad">{t("no vouchers")}</span>}
+                      {i.trigger_metric && <span className="chip">{t("auto-required")}</span>}
+                      {owned > 0 && <span className="chip good">{t("own {n}", { n: owned })}</span>}
                     </div>
                     <div className="row" style={{ justifyContent: "center" }}>
                       <button className="btn sm primary" disabled={locked} onClick={() => onBuy(i)}>
-                        {locked ? `🔒 Lv ${i.min_level}` : "Buy"}
+                        {locked ? `🔒 Lv ${i.min_level}` : t("Buy")}
                       </button>
-                      <button className="btn xs" onClick={() => onEdit(i as unknown as Record<string, unknown>)} aria-label={`Edit ${i.name}`}>
+                      <button className="btn xs" onClick={() => onEdit(i as unknown as Record<string, unknown>)} aria-label={t("Edit {name}", { name: i.name })}>
                         ✎
                       </button>
                     </div>
@@ -100,7 +102,7 @@ function ShopTab({ onBuy, onEdit }: { onBuy: (i: ShopItem) => void; onEdit: (r: 
       ))}
       <div className="row" style={{ justifyContent: "center" }}>
         <button className="btn primary" onClick={() => onEdit({})}>
-          ＋ New shop item
+          {t("＋ New shop item")}
         </button>
       </div>
     </>
@@ -111,7 +113,7 @@ function voucherStatus(v: Voucher, item: ShopItem) {
   if (!v.active) return "inactive";
   if (!voucherApplies(v, item)) return null;
   const limited = v.limit_type !== "infinite" && v.used >= v.limit_count;
-  if (limited) return "used up for this period";
+  if (limited) return USED_UP;
   if (!v.rule_ok) return v.rule_text;
   return "ok";
 }
@@ -149,44 +151,44 @@ function BuyModal({ item, onClose, onBought }: { item: ShopItem; onClose: () => 
       actions={
         <>
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button className="btn primary" disabled={busy || !afford || (needsHonour && !confirmHonour)} onClick={doBuy}>
-            {afford ? `Buy for ${fmt(price.total)} AP` : "Not enough AP"}
+            {afford ? t("Buy for {ap} AP", { ap: fmt(price.total) }) : t("Not enough AP")}
           </button>
         </>
       }
     >
       {item.notes && <p className="small ink2">{item.notes}</p>}
-      <Field label={`Quantity (${item.unit})`}>
+      <Field label={t("Quantity ({unit})", { unit: st(item.unit) })}>
         <input className="input" type="number" inputMode="decimal" step={item.unit === "hour" ? "0.5" : "1"} value={qty} onChange={(e) => setQty(e.target.value)} />
       </Field>
       {item.voucher_ok ? (
-        <Field label="Voucher">
+        <Field label={t("Voucher")}>
           <select className="input" value={vid ?? ""} onChange={(e) => (setVid(e.target.value ? Number(e.target.value) : null), setConfirmHonour(false))}>
-            <option value="">— none —</option>
+            <option value="">{t("— none —")}</option>
             {usable.map(({ v, status }) => (
               <option key={v.id} value={v.id} disabled={status !== "ok"}>
-                {v.emoji} {v.name} (−{Math.round(v.discount * 100)}%){status !== "ok" ? ` · 🔒 ${status}` : ""}
+                {v.emoji} {v.name} (−{Math.round(v.discount * 100)}%){status !== "ok" ? ` · 🔒 ${status === USED_UP ? t(USED_UP) : status}` : ""}
               </option>
             ))}
           </select>
         </Field>
       ) : (
-        <div className="alert gold small">🚫 No vouchers allowed on this item.</div>
+        <div className="alert gold small">{t("🚫 No vouchers allowed on this item.")}</div>
       )}
       {voucher?.condition && (
         <label className="check small">
           {needsHonour && <input type="checkbox" checked={confirmHonour} onChange={(e) => setConfirmHonour(e.target.checked)} />}
           <span>
-            <b>Condition:</b> {voucher.condition} {needsHonour ? "(I honestly meet this)" : ""}
+            <b>{t("Condition:")}</b> {voucher.condition} {needsHonour ? t("(I honestly meet this)") : ""}
           </span>
         </label>
       )}
       <div className="inset">
         <div className="row between small">
           <span>
-            {fmt(item.base_price)} {item.tax !== 1 ? `× ${item.tax} tax ` : ""}× {fmt(q, q % 1 ? 2 : 0)}
+            {fmt(item.base_price)} {item.tax !== 1 ? `${t("× {tax} tax", { tax: item.tax })} ` : ""}× {fmt(q, q % 1 ? 2 : 0)}
           </span>
           <span className="num">{fmt(price.subtotal)}</span>
         </div>
@@ -199,21 +201,21 @@ function BuyModal({ item, onClose, onBought }: { item: ShopItem; onClose: () => 
           </div>
         )}
         <div className="row between" style={{ marginTop: 4 }}>
-          <b>Total</b>
+          <b>{t("Total")}</b>
           <b className="num">{fmt(price.total)} AP</b>
         </div>
         <div className="row between tiny muted">
-          <span>Balance after</span>
+          <span>{t("Balance after")}</span>
           <span className="num">{fmtAP(state.player.ap - price.total)} AP</span>
         </div>
       </div>
-      <Field label="Note (optional)">
-        <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Buffet at Marina Bay" />
+      <Field label={t("Note (optional)")}>
+        <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("e.g. Buffet at Marina Bay")} />
       </Field>
       {item.effect !== "streak_freeze" && (
         <label className="check">
           <input type="checkbox" checked={useNow} onChange={(e) => setUseNow(e.target.checked)} />
-          Use it right away
+          {t("Use it right away")}
         </label>
       )}
     </Modal>
@@ -227,7 +229,7 @@ function BagTab() {
   const [note, setNote] = useState("");
   const owned = state.shop.filter((i) => inventoryOf(state, i.id) > 0);
   return (
-    <Panel title="🎒 Your bag">
+    <Panel title={t("🎒 Your bag")}>
       {owned.length ? (
         <div className="list">
           {owned.map((i) => (
@@ -236,30 +238,30 @@ function BagTab() {
               <div className="grow">
                 <b>{i.name}</b>
                 <div className="small ink2">
-                  {fmt(inventoryOf(state, i.id), 2).replace(/\.00$/, "")} {i.unit}(s) left
+                  {t("{n} {unit}(s) left", { n: fmt(inventoryOf(state, i.id), 2).replace(/\.00$/, ""), unit: st(i.unit) })}
                 </div>
               </div>
               {i.effect === "streak_freeze" ? (
-                <span className="chip">auto-protects</span>
+                <span className="chip">{t("auto-protects")}</span>
               ) : (
                 <button className="btn sm good" onClick={() => (setUse(i), setQty("1"), setNote(""))}>
-                  Use
+                  {t("Use")}
                 </button>
               )}
             </div>
           ))}
         </div>
       ) : (
-        <Empty emoji="🎒">Your bag is empty. Earn AP, then treat yourself!</Empty>
+        <Empty emoji="🎒">{t("Your bag is empty. Earn AP, then treat yourself!")}</Empty>
       )}
       {use && (
         <Modal
-          title={`Use ${use.emoji} ${use.name}`}
+          title={t("Use {item}", { item: `${use.emoji} ${use.name}` })}
           onClose={() => setUse(null)}
           actions={
             <>
               <button className="btn" onClick={() => setUse(null)}>
-                Cancel
+                {t("Cancel")}
               </button>
               <button
                 className="btn good"
@@ -270,16 +272,16 @@ function BagTab() {
                     .catch(() => {})
                 }
               >
-                Use
+                {t("Use")}
               </button>
             </>
           }
         >
-          <Field label={`How many (${use.unit})`}>
+          <Field label={t("How many ({unit})", { unit: st(use.unit) })}>
             <input className="input" type="number" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
           </Field>
-          <Field label="Note">
-            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was it for?" />
+          <Field label={t("Note (optional)")}>
+            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("What was it for?")} />
           </Field>
         </Modal>
       )}
@@ -306,17 +308,21 @@ function VoucherTab({ onEdit }: { onEdit: (r: Record<string, unknown>) => void }
               {v.condition && <div className="small">📜 {v.condition}</div>}
               <div className="row wrap" style={{ marginTop: 6 }}>
                 {v.rule ? (
-                  <span className={`chip ${v.rule_ok ? "good" : "bad"}`}>{v.rule_ok ? "✓ unlocked" : "🔒"} {v.rule_text}</span>
+                  <span className={`chip ${v.rule_ok ? "good" : "bad"}`}>{v.rule_ok ? t("✓ unlocked") : "🔒"} {v.rule_text}</span>
                 ) : (
-                  <span className="chip">honour system</span>
+                  <span className="chip">{t("honour system")}</span>
                 )}
                 {limited && (
                   <span className="chip">
-                    {left} left {v.limit_type === "once" ? "this season" : v.limit_type === "per_week" ? "this week" : "this month"}
+                    {v.limit_type === "once"
+                      ? t("{n} left this season", { n: left! })
+                      : v.limit_type === "per_week"
+                        ? t("{n} left this week", { n: left! })
+                        : t("{n} left this month", { n: left! })}
                   </span>
                 )}
                 <button className="linkbtn" onClick={() => onEdit(v as unknown as Record<string, unknown>)}>
-                  edit
+                  {t("edit")}
                 </button>
               </div>
             </div>
@@ -325,7 +331,7 @@ function VoucherTab({ onEdit }: { onEdit: (r: Record<string, unknown>) => void }
       </div>
       <div className="row" style={{ justifyContent: "center" }}>
         <button className="btn primary" onClick={() => onEdit({})}>
-          ＋ New voucher
+          {t("＋ New voucher")}
         </button>
       </div>
     </>
@@ -336,12 +342,13 @@ function CourtTab() {
   const { state, act, busy } = useGame();
   const [vids, setVids] = useState<Record<number, number | null>>({});
   return (
-    <Panel title="⚖️ Calorie Court">
+    <Panel title={t("⚖️ Calorie Court")}>
       <p className="small ink2" style={{ marginTop: 0 }}>
-        When a day's calories land in a waiver band, the matching ticket is required. Settle before the day closes to use a voucher or a ticket from your bag;
-        otherwise it's auto-billed at full price (and can push you into debt).
+        {t(
+          "When a day's calories land in a waiver band, the matching ticket is required. Settle before the day closes to use a voucher or a ticket from your bag; otherwise it's auto-billed at full price (and can push you into debt).",
+        )}
       </p>
-      {!state.obligations.length && <Empty emoji="🕊️">No open cases. The court is pleased.</Empty>}
+      {!state.obligations.length && <Empty emoji="🕊️">{t("No open cases. The court is pleased.")}</Empty>}
       {state.obligations.map((o) => {
         const item = state.shop.find((i) => i.id === o.item_id);
         if (!item) return null;
@@ -357,19 +364,19 @@ function CourtTab() {
               <div className="grow">
                 <b>{item.name}</b>
                 <div className="small ink2">
-                  {fmt(o.value)} kcal on {prettyDate(o.date)} ({relDay(o.date, state.today)})
+                  {t("{kcal} kcal on {date} ({when})", { kcal: fmt(o.value), date: prettyDate(o.date), when: relDay(o.date, state.today) })}
                 </div>
               </div>
             </div>
             <div className="row wrap" style={{ marginTop: 8 }}>
               {have > 0 && (
                 <button className="btn sm good" disabled={busy} onClick={() => act(`obligations/${o.id}/resolve`, { method: "use" }).catch(() => {})}>
-                  Use ticket from bag ({have})
+                  {t("Use ticket from bag ({n})", { n: have })}
                 </button>
               )}
               {item.voucher_ok ? (
                 <select className="input" style={{ width: "auto", flex: 1, minWidth: 160 }} value={vid ?? ""} onChange={(e) => setVids({ ...vids, [o.id]: e.target.value ? Number(e.target.value) : null })}>
-                  <option value="">No voucher</option>
+                  <option value="">{t("No voucher")}</option>
                   {options.map(({ v }) => (
                     <option key={v.id} value={v.id}>
                       {v.emoji} {v.name} −{Math.round(v.discount * 100)}%
@@ -378,15 +385,18 @@ function CourtTab() {
                 </select>
               ) : null}
               <button className="btn sm primary" disabled={busy} onClick={() => act(`obligations/${o.id}/resolve`, { method: "buy", voucher_id: vid }).catch(() => {})}>
-                Pay {fmt(price.total)} AP
+                {t("Pay {ap} AP", { ap: fmt(price.total) })}
               </button>
             </div>
             <button
               className="linkbtn"
               style={{ marginTop: 6 }}
-              onClick={() => confirm("Grant an exception and dismiss this case without paying? (Honour system: use only for genuine exceptions.)") && act(`obligations/${o.id}/resolve`, { method: "waive" }).catch(() => {})}
+              onClick={() =>
+                confirm(t("Grant an exception and dismiss this case without paying? (Honour system: use only for genuine exceptions.)")) &&
+                act(`obligations/${o.id}/resolve`, { method: "waive" }).catch(() => {})
+              }
             >
-              Grant exception
+              {t("Grant exception")}
             </button>
           </div>
         );
@@ -398,7 +408,7 @@ function CourtTab() {
 function HistoryTab() {
   const { state } = useGame();
   return (
-    <Panel title="🧾 Purchases this season">
+    <Panel title={t("🧾 Purchases this season")}>
       {state.purchases.length ? (
         <div className="list">
           {state.purchases.map((p) => (
@@ -411,12 +421,12 @@ function HistoryTab() {
                   {p.note ? ` · ${p.note}` : ""}
                 </div>
               </div>
-              <span className="num">{p.total ? `${fmt(p.total)} AP` : "free"}</span>
+              <span className="num">{p.total ? `${fmt(p.total)} AP` : t("free")}</span>
             </div>
           ))}
         </div>
       ) : (
-        <Empty emoji="🧾">No purchases yet this season.</Empty>
+        <Empty emoji="🧾">{t("No purchases yet this season.")}</Empty>
       )}
     </Panel>
   );

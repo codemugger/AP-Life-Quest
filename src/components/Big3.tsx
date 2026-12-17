@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { addDays, clockLabel, closesAt } from "../../shared/dates";
 import { priorityOf } from "../../shared/priority";
 import type { Promise3, Quest } from "../../shared/types";
+import { t, tx } from "../i18n";
 import { useGame } from "../store";
 import { sortTodos } from "../util";
 import { QuestRow } from "./QuestRow";
@@ -33,7 +34,7 @@ export function Big3Chip() {
   if (!today.length) return null;
   const all = kept === today.length;
   return (
-    <a className={`chip ${all ? "good" : "warn"} big3-chip`} href="#/" title={`Today's top ${state.settings.promise_max} promises`}>
+    <a className={`chip ${all ? "good" : "warn"} big3-chip`} href="#/" title={t("Today's top {n} promises", { n: state.settings.promise_max })}>
       🎯 {kept}/{today.length}
     </a>
   );
@@ -55,13 +56,13 @@ function PromiseRow({ pr, date }: { pr: Promise3; date: string }) {
           <div className="q-emoji">{pr.emoji ?? "🎯"}</div>
           <div className="q-body">
             <div className="q-title">{pr.title}</div>
-            <div className="small muted">deleted, so it can't be kept</div>
+            <div className="small muted">{t("deleted, so it can't be kept")}</div>
           </div>
         </div>
       )}
       {pr.date === state.today && left > 0 && !state.log.some((l) => l.quest_id === pr.quest_id) && (
         <button className="linkbtn tiny" disabled={busy} onClick={() => act(`promises/${pr.quest_id}`, {}, "DELETE").catch(() => {})}>
-          take back ({left} min left)
+          {t("take back ({n} min left)", { n: left })}
         </button>
       )}
     </div>
@@ -88,8 +89,8 @@ export function Big3Panel() {
   // "take back" buttons and the grace countdown move on by themselves
   useEffect(() => {
     if (!carriedLeft.length && !today.some((x) => Date.now() - x.made_at < UNDO_MIN * 60_000)) return;
-    const t = setInterval(() => tick((n) => n + 1), 20_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => tick((n) => n + 1), 20_000);
+    return () => clearInterval(timer);
   }, [today, carriedLeft.length]);
   const closeChooser = () => {
     try {
@@ -105,14 +106,14 @@ export function Big3Panel() {
     <Panel
       title={
         <>
-          🎯 Today's Top {max} <HelpLink to="big3" />
+          {t("🎯 Today's Top {n}", { n: max })} <HelpLink to="big3" />
         </>
       }
       right={
         <span className="row" style={{ gap: 4 }}>
-          {p.promise_streak > 0 && <span className="chip warn" title="Days in a row with every promise kept">🤝 {p.promise_streak}</span>}
+          {p.promise_streak > 0 && <span className="chip warn" title={t("Days in a row with every promise kept")}>🤝 {p.promise_streak}</span>}
           <span className={`chip ${today.length && kept === today.length ? "good" : ""}`}>
-            {kept}/{max} kept
+            {t("{kept}/{max} kept", { kept, max })}
           </span>
         </span>
       }
@@ -120,9 +121,12 @@ export function Big3Panel() {
       {carriedLeft.length > 0 && (
         <div className="big3-carried">
           <div className="small">
-            <b>⏳ Yesterday's promises</b>{" "}
+            <b>{t("⏳ Yesterday's promises")}</b>{" "}
             <span className="ink2">
-              still count until {clockLabel(closes, s.timezone)} ({hoursLeft >= 1 ? `${Math.floor(hoursLeft)} h` : `${Math.max(1, Math.round(hoursLeft * 60))} min`} left)
+              {t("still count until {time} ({left} left)", {
+                time: clockLabel(closes, s.timezone),
+                left: hoursLeft >= 1 ? t("{n} h", { n: Math.floor(hoursLeft) }) : t("{n} min", { n: Math.max(1, Math.round(hoursLeft * 60)) }),
+              })}
             </span>
           </div>
           <div className="qlist">
@@ -134,7 +138,11 @@ export function Big3Panel() {
       )}
       {!today.length && (
         <p className="small ink2" style={{ marginTop: 0 }}>
-          Promise up to {max} to-dos you'll finish today. Kept: <b>+{Math.round(s.promise_bonus * 100)}% AP &amp; XP</b>. Broken: <b>−{s.promise_hp} HP</b> each when the day closes.
+          {tx("Promise up to {max} to-dos you'll finish today. Kept: {bonus}. Broken: {loss} each when the day closes.", {
+            max,
+            bonus: <b>+{Math.round(s.promise_bonus * 100)}% AP &amp; XP</b>,
+            loss: <b>−{s.promise_hp} HP</b>,
+          })}
         </p>
       )}
       <div className="qlist">
@@ -144,7 +152,7 @@ export function Big3Panel() {
         {Array.from({ length: empty }, (_, i) => (
           <button key={`slot${i}`} className="big3-slot" disabled={busy || !choosable.length} onClick={() => setChoose(true)}>
             <span className="big3-num">{today.length + i + 1}</span>
-            {choosable.length ? "＋ Pick a to-do to promise" : "No open to-dos left to promise"}
+            {t(choosable.length ? "＋ Pick a to-do to promise" : "No open to-dos left to promise")}
           </button>
         ))}
       </div>
@@ -165,21 +173,25 @@ function Chooser({ open, slots, first, onClose }: { open: Quest[]; slots: number
   };
   return (
     <Modal
-      title={first ? `🎯 Lock in today's top ${state.settings.promise_max}` : "🎯 Promise another"}
+      title={first ? t("🎯 Lock in today's top {n}", { n: state.settings.promise_max }) : t("🎯 Promise another")}
       onClose={onClose}
       actions={
         <>
           <button className="btn" onClick={onClose}>
-            {first ? "Not today" : "Cancel"}
+            {t(first ? "Not today" : "Cancel")}
           </button>
           <button className="btn primary" disabled={busy || !pick.length} onClick={lock}>
-            🔒 Lock in {pick.length || ""}
+            {t("🔒 Lock in {n}", { n: pick.length || "" })}
           </button>
         </>
       }
     >
       <p className="small ink2" style={{ marginTop: 0 }}>
-        Pick up to {slots} you <b>will</b> finish today. You can take one back for {UNDO_MIN} minutes; after that it's locked in.
+        {tx("Pick up to {n} you {will} finish today. You can take one back for {min} minutes; after that it's locked in.", {
+          n: slots,
+          will: <b>{t("will")}</b>,
+          min: UNDO_MIN,
+        })}
       </p>
       <div className="list big3-pick">
         {open.map((q) => {
@@ -192,15 +204,17 @@ function Chooser({ open, slots, first, onClose }: { open: Quest[]; slots: number
               <span className="grow" style={{ textAlign: "left" }}>
                 {q.title}
                 <span className="tiny muted">
-                  {p ? ` · ${p.emoji} ${p.label}` : ""}
-                  {q.due_date ? ` · due ${q.due_date === state.today ? "today" : q.due_date < state.today ? "(late)" : q.due_date}` : ""}
+                  {p ? ` · ${p.emoji} ${t(p.label)}` : ""}
+                  {q.due_date
+                    ? ` · ${q.due_date === state.today ? t("due today") : q.due_date < state.today ? t("due (late)") : t("due {date}", { date: q.due_date })}`
+                    : ""}
                 </span>
               </span>
             </button>
           );
         })}
       </div>
-      {!open.length && <p className="small muted">No open to-dos. Add some on the Quest board first.</p>}
+      {!open.length && <p className="small muted">{t("No open to-dos. Add some on the Quest board first.")}</p>}
     </Modal>
   );
 }

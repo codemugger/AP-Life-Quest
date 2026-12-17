@@ -1,5 +1,6 @@
 // The Highway: your grid of favourite sites (account-wide). Suggestions double as the owner's
 // starting set; anyone can add, edit, reorder or remove them.
+import { N, t } from "./i18n";
 
 export interface HighwayLink {
   id: number;
@@ -17,15 +18,16 @@ export interface HighwayLink {
 }
 
 /** Where logos come from, in order of preference ("Try another logo" moves to the next). */
-export const LOGO_SOURCES = ["this page's icon", "DuckDuckGo", "the website's main icon"] as const;
+export const LOGO_SOURCES = [N("this page's icon"), "DuckDuckGo", N("the website's main icon")] as const;
 
+// Names are brands, except "Calendar" (N(): shown with t(), and with st() once saved as a site).
 export const HIGHWAY_SUGGESTIONS: { name: string; url: string; emoji: string; logo?: number }[] = [
   { name: "ChatGPT", url: "https://chatgpt.com/", emoji: "🤖" },
   { name: "Claude", url: "https://claude.ai/", emoji: "✳️" },
   { name: "Gemini", url: "https://gemini.google.com/", emoji: "✨" },
   { name: "DeepSeek", url: "https://chat.deepseek.com/", emoji: "🐋" },
   { name: "Facebook", url: "https://www.facebook.com/", emoji: "📘" },
-  { name: "Calendar", url: "https://calendar.google.com/calendar/u/0/r?tab=rc", emoji: "📅" },
+  { name: N("Calendar"), url: "https://calendar.google.com/calendar/u/0/r?tab=rc", emoji: "📅" },
   { name: "Udemy", url: "https://www.udemy.com/home/my-courses/learning/", emoji: "🎓" },
   { name: "LinkedIn", url: "https://www.linkedin.com/feed/foryou/", emoji: "💼" },
   { name: "Outlook", url: "https://outlook.cloud.microsoft/mail/", emoji: "📧", logo: 1 },
@@ -46,18 +48,18 @@ export const HIGHWAY_MORE: { name: string; url: string; emoji: string }[] = [
 export const MAX_HIGHWAY = 48;
 export const MAX_HIGHWAY_ICON = 200_000;
 
-/** A clean http(s) address, or an error message. */
+/** A clean http(s) address, or an error message (in the app's language; the Worker's stay English). */
 export function highwayUrl(raw: unknown): { url: string } | { error: string } {
   const s = String(raw ?? "").trim();
-  if (!s) return { error: "Enter the site's address" };
-  if (s.length > 800) return { error: "That address is too long" };
+  if (!s) return { error: t("Enter the site's address") };
+  if (s.length > 800) return { error: t("That address is too long") };
   let u: URL;
   try {
     u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`);
   } catch {
-    return { error: "That doesn't look like a web address" };
+    return { error: t("That doesn't look like a web address") };
   }
-  if (u.protocol !== "https:" && u.protocol !== "http:") return { error: "Only http(s) web addresses" };
-  if (!u.hostname.includes(".") && u.hostname !== "localhost") return { error: "That doesn't look like a web address" };
+  if (u.protocol !== "https:" && u.protocol !== "http:") return { error: t("Only http(s) web addresses") };
+  if (!u.hostname.includes(".") && u.hostname !== "localhost") return { error: t("That doesn't look like a web address") };
   return { url: u.toString() };
 }

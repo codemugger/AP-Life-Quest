@@ -2,11 +2,14 @@
 import { useState } from "react";
 import { prettyDate } from "../../shared/dates";
 import type { Achievement } from "../../shared/types";
+import { N, t, tp } from "../i18n";
 import { useGame } from "../store";
 import { Editor } from "../components/Editor";
 import { IconOrEmoji } from "../components/Media";
 import { Bar, HelpLink, Panel } from "../components/ui";
 import { fmt } from "../util";
+
+const TIERS: Record<string, string> = { bronze: N("Bronze tier"), silver: N("Silver tier"), gold: N("Gold tier"), platinum: N("Platinum tier") };
 
 export default function Trophies() {
   const { state, act } = useGame();
@@ -18,22 +21,22 @@ export default function Trophies() {
   return (
     <>
       <div className="page-head">
-        <h1>🏆 Trophy room <HelpLink to="trophies" /></h1>
+        <h1>{t("🏆 Trophy room")} <HelpLink to="trophies" /></h1>
         <button className="btn primary" onClick={() => setEdit({})}>
-          ＋ Custom achievement
+          {t("＋ Custom achievement")}
         </button>
       </div>
-      <Panel title={`${state.season.name}`} right={<span className="chip">since {prettyDate(state.season.started_at)}</span>}>
+      <Panel title={`${state.season.name}`} right={<span className="chip">{t("since {date}", { date: prettyDate(state.season.started_at) })}</span>}>
         <div className="grid3">
           {[
-            ["🏅", "Achievements", `${unlocked}/${list.length}`],
-            ["⭐", "Level", `${p.level} ${p.title}`],
-            ["🔥", "Best streak", `${p.best_streak} days`],
-            ["✅", "Quests done", fmt(st.quests_done)],
-            ["🌟", "Perfect days", fmt(st.perfect_days)],
-            ["🎁", "Chests opened", fmt(st.chests_opened)],
-            ["🍀", "Critical hits", fmt(st.crits)],
-            ["⚔️", "Bosses beaten", fmt(st.sprints_won)],
+            ["🏅", t("Achievements"), `${unlocked}/${list.length}`],
+            ["⭐", t("Level"), `${p.level} ${p.title}`],
+            ["🔥", t("Best streak"), tp(p.best_streak, "{n} day", "{n} days")],
+            ["✅", t("Quests done"), fmt(st.quests_done)],
+            ["🌟", t("Perfect days"), fmt(st.perfect_days)],
+            ["🎁", t("Chests opened"), fmt(st.chests_opened)],
+            ["🍀", t("Critical hits"), fmt(st.crits)],
+            ["⚔️", t("Bosses beaten"), fmt(st.sprints_won)],
           ].map(([e, l, v]) => (
             <div className="stat-tile" key={l} style={{ padding: "6px 2px" }}>
               <span className="label">
@@ -53,9 +56,9 @@ export default function Trophies() {
           return (
             <div key={a.id} className={`panel tight trophy tier-${a.tier} ${a.unlocked_at ? "" : "locked"}`} style={{ margin: 4 }}>
               <div className="t-emoji">{secret ? "❓" : <IconOrEmoji images={a.images} emoji={a.emoji} size={40} />}</div>
-              <div className="t-name">{secret ? "Secret" : a.name}</div>
-              <div className="tiny ink2">{secret ? "Keep playing…" : a.description}</div>
-              <div className="tier-bar" title={a.tier} />
+              <div className="t-name">{secret ? t("Secret") : a.name}</div>
+              <div className="tiny ink2">{secret ? t("Keep playing…") : a.description}</div>
+              <div className="tier-bar" title={TIERS[a.tier] ? t(TIERS[a.tier]) : a.tier} />
               {a.unlocked_at ? (
                 <span className="tiny muted">✓ {prettyDate(a.unlocked_at.slice(0, 10))}</span>
               ) : !secret && a.progress && target > 1 ? (
@@ -67,22 +70,22 @@ export default function Trophies() {
                 </div>
               ) : null}
               {!a.unlocked_at && a.rule.includes('"manual"') && (
-                <button className="btn xs gold" onClick={() => confirm(`Claim “${a.name}”? Be honest!`) && act(`achievements/${a.id}/claim`).catch(() => {})}>
-                  Claim
+                <button className="btn xs gold" onClick={() => confirm(t("Claim “{name}”? Be honest!", { name: a.name })) && act(`achievements/${a.id}/claim`).catch(() => {})}>
+                  {t("Claim")}
                 </button>
               )}
-              {a.past_seasons > 0 && <span className="tiny muted">×{a.past_seasons} past seasons</span>}
+              {a.past_seasons > 0 && <span className="tiny muted">{t("×{n} past seasons", { n: a.past_seasons })}</span>}
               <span className="tiny muted">
                 +{a.ap} AP
                 <button className="linkbtn tiny" onClick={() => setEdit(a)}>
-                  edit
+                  {t("edit")}
                 </button>
               </span>
             </div>
           );
         })}
       </div>
-      <Panel title="🏛️ Hall of Fame">
+      <Panel title={t("🏛️ Hall of Fame")}>
         {state.seasons.filter((s) => s.ended_at).length ? (
           <div className="list">
             {state.seasons
@@ -99,8 +102,14 @@ export default function Trophies() {
                         {prettyDate(s.started_at)} → {prettyDate(s.ended_at!)}
                       </span>
                       <div className="small ink2">
-                        Lv {sum.level} · {fmt(sum.ap_earned)} AP earned · {fmt(sum.quests_done)} quests · best streak {sum.best_streak} · {sum.achievements} achievements
-                        {sum.weight_start ? ` · weight ${fmt(sum.weight_start, 1)} → ${fmt(sum.weight_end, 1)} kg` : ""}
+                        {t("Lv {level} · {ap} AP earned · {quests} quests · best streak {streak} · {n} achievements", {
+                          level: sum.level,
+                          ap: fmt(sum.ap_earned),
+                          quests: fmt(sum.quests_done),
+                          streak: sum.best_streak,
+                          n: sum.achievements,
+                        })}
+                        {sum.weight_start ? ` · ${t("weight {from} → {to} kg", { from: fmt(sum.weight_start, 1), to: fmt(sum.weight_end, 1) })}` : ""}
                       </div>
                     </div>
                   </div>
@@ -109,7 +118,7 @@ export default function Trophies() {
           </div>
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
-            When you start a New Game+ (Settings), this season is archived here with its stats.
+            {t("When you start a New Game+ (Settings), this season is archived here with its stats.")}
           </p>
         )}
       </Panel>

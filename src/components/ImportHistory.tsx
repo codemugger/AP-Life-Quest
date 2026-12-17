@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { prettyDate } from "../../shared/dates";
 import type { Metric } from "../../shared/types";
+import { t, tp, tx } from "../i18n";
 import { guessColumns, guessMonthFirst, parseDate, parseNumber, parseText, parseXlsx, pickRows, type Table } from "../importer";
 import { useGame } from "../store";
 import { fmt } from "../util";
@@ -20,14 +21,14 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
   const [overwrite, setOverwrite] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const load = (t: Table, from: string) => {
-    if (!t.length) return setErr("Nothing found in there");
+  const load = (tb: Table, from: string) => {
+    if (!tb.length) return setErr(t("Nothing found in there"));
     setErr(null);
-    setTable(t);
+    setTable(tb);
     setSource(from);
-    const c = guessColumns(t, [metric.name, metric.key, metric.unit, metric.key === "weight" ? "mass" : ""]);
+    const c = guessColumns(tb, [metric.name, metric.key, metric.unit, metric.key === "weight" ? "mass" : ""]);
     setCols(c);
-    setMonthFirst(guessMonthFirst(t.map((r) => r[c.date] ?? "")));
+    setMonthFirst(guessMonthFirst(tb.map((r) => r[c.date] ?? "")));
   };
 
   const onFile = async (f: File | undefined) => {
@@ -37,7 +38,7 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
       const zip = buf[0] === 0x50 && buf[1] === 0x4b;
       load(zip ? parseXlsx(buf) : parseText(new TextDecoder().decode(buf)), f.name);
     } catch (e) {
-      setErr(/\.xls$/i.test(f.name) ? "Old .xls files aren't supported: save it as .xlsx or CSV first" : (e as Error).message || "Couldn't read that file");
+      setErr(/\.xls$/i.test(f.name) ? t("Old .xls files aren't supported: save it as .xlsx or CSV first") : (e as Error).message || t("Couldn't read that file"));
     }
   };
 
@@ -62,21 +63,21 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
 
   return (
     <Modal
-      title={`📥 Import ${metric.emoji} ${metric.name} history`}
+      title={t("📥 Import {name} history", { name: `${metric.emoji} ${metric.name}` })}
       onClose={onClose}
       wide
       actions={
         <>
           {table && (
             <button className="btn" style={{ marginRight: "auto" }} onClick={() => setTable(null)}>
-              ← Start over
+              {t("← Start over")}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button className="btn good" disabled={busy || !rows.length || rows.length > MAX_ROWS} onClick={run}>
-            Import {rows.length ? rows.length.toLocaleString() : ""} days
+            {rows.length ? t("Import {n} days", { n: fmt(rows.length) }) : t("Import days")}
           </button>
         </>
       }
@@ -84,26 +85,29 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
       {!table ? (
         <>
           <p className="small ink2" style={{ marginTop: 0 }}>
-            Bring in past {metric.name.toLowerCase()} values from a spreadsheet: one row per day, with a date column and a {metric.unit || "value"} column. Headers, titles and notes are skipped. Old days go into your history and charts only (no AP or quests).
+            {t(
+              "Bring in past {name} values from a spreadsheet: one row per day, with a date column and a {unit} column. Headers, titles and notes are skipped. Old days go into your history and charts only (no AP or quests).",
+              { name: metric.name.toLowerCase(), unit: metric.unit || t("value") },
+            )}
           </p>
-          <Field label="Excel (.xlsx) or CSV file">
+          <Field label={t("Excel (.xlsx) or CSV file")}>
             <input className="input" type="file" accept=".xlsx,.csv,.tsv,.txt,text/csv" onChange={(e) => void onFile(e.target.files?.[0])} />
           </Field>
-          <Field label="…or paste cells" help="Select the date and value columns in Excel or Google Sheets, copy, and paste here.">
+          <Field label={t("…or paste cells")} help={t("Select the date and value columns in Excel or Google Sheets, copy, and paste here.")}>
             <textarea className="input" rows={5} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"31/10/2016\t58\n07/11/2016\t57.5"} />
           </Field>
-          <button className="btn sm" disabled={!paste.trim()} onClick={() => load(parseText(paste), "pasted cells")}>
-            Read pasted cells
+          <button className="btn sm" disabled={!paste.trim()} onClick={() => load(parseText(paste), t("pasted cells"))}>
+            {t("Read pasted cells")}
           </button>
         </>
       ) : (
         <>
           <div className="small ink2" style={{ marginBottom: 8 }}>
-            From <b>{source}</b>
+            {tx("From {source}", { source: <b>{source}</b> })}
           </div>
           {width > 2 && (
             <div className="row wrap" style={{ gap: 10 }}>
-              <Field label="Date column">
+              <Field label={t("Date column")}>
                 <select className="input" value={cols.date} onChange={(e) => setCols({ ...cols, date: Number(e.target.value) })}>
                   {colOpts.map((o) => (
                     <option key={o.i} value={o.i}>
@@ -112,7 +116,7 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
                   ))}
                 </select>
               </Field>
-              <Field label={`${metric.name} column`}>
+              <Field label={t("{name} column", { name: metric.name })}>
                 <select className="input" value={cols.value} onChange={(e) => setCols({ ...cols, value: Number(e.target.value) })}>
                   {colOpts.map((o) => (
                     <option key={o.i} value={o.i}>
@@ -123,18 +127,18 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
               </Field>
             </div>
           )}
-          <Field label="Dates are written">
-            <Seg options={[{ id: "dm", label: "day/month (31/10)" }, { id: "md", label: "month/day (10/31)" }]} value={monthFirst ? "md" : "dm"} onChange={(v) => setMonthFirst(v === "md")} />
+          <Field label={t("Dates are written")}>
+            <Seg options={[{ id: "dm", label: t("day/month (31/10)") }, { id: "md", label: t("month/day (10/31)") }]} value={monthFirst ? "md" : "dm"} onChange={(v) => setMonthFirst(v === "md")} />
           </Field>
           {rows.length ? (
             <div className="inset">
               <b>
-                {rows.length.toLocaleString()} days · {prettyDate(rows[0].date)} → {prettyDate(rows[rows.length - 1].date)}
+                {t("{n} days · {from} → {to}", { n: fmt(rows.length), from: prettyDate(rows[0].date), to: prettyDate(rows[rows.length - 1].date) })}
               </b>
               <div className="small ink2">
                 {fmt(Math.min(...vals), metric.decimals)}–{fmt(Math.max(...vals), metric.decimals)} {metric.unit}
-                {picked!.skipped > 0 && ` · ${picked!.skipped} line${picked!.skipped === 1 ? "" : "s"} skipped (no date or number)`}
-                {picked!.repeats > 0 && ` · ${picked!.repeats} date${picked!.repeats === 1 ? "" : "s"} listed twice (the later row is used)`}
+                {picked!.skipped > 0 && ` · ${tp(picked!.skipped, "{n} line skipped (no date or number)", "{n} lines skipped (no date or number)")}`}
+                {picked!.repeats > 0 && ` · ${tp(picked!.repeats, "{n} date listed twice (the later row is used)", "{n} dates listed twice (the later row is used)")}`}
               </div>
               <table className="mini-table" style={{ marginTop: 6 }}>
                 <tbody>
@@ -155,19 +159,19 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
                   )}
                 </tbody>
               </table>
-              {rows.length > MAX_ROWS && <div className="small neg">That's more than {MAX_ROWS.toLocaleString()} days: split it into smaller files.</div>}
+              {rows.length > MAX_ROWS && <div className="small neg">{t("That's more than {n} days: split it into smaller files.", { n: fmt(MAX_ROWS) })}</div>}
             </div>
           ) : (
-            <div className="alert">No rows with both a date and a number. Try the other columns or date order.</div>
+            <div className="alert">{t("No rows with both a date and a number. Try the other columns or date order.")}</div>
           )}
           {clash > 0 && (
-            <Field label={`${clash} of these days already have a value in the app`}>
-              <Seg options={[{ id: "keep", label: "Keep the app's" }, { id: "replace", label: "Use the file's" }]} value={overwrite ? "replace" : "keep"} onChange={(v) => setOverwrite(v === "replace")} />
+            <Field label={t("{n} of these days already have a value in the app", { n: clash })}>
+              <Seg options={[{ id: "keep", label: t("Keep the app's") }, { id: "replace", label: t("Use the file's") }]} value={overwrite ? "replace" : "keep"} onChange={(v) => setOverwrite(v === "replace")} />
             </Field>
           )}
           {metric.key === "weight" && (
             <p className="tiny muted">
-              BMI uses your height in Settings → Profile ({fmt(state.settings.height_m, 2)} m). Weight goals keep their current starting weight.
+              {t("BMI uses your height in Settings → Profile ({h} m). Weight goals keep their current starting weight.", { h: fmt(state.settings.height_m, 2) })}
             </p>
           )}
         </>

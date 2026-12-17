@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactElement } from "react";
 import { PRIORITIES, PRIORITY_ORDER, priorityOf } from "../../shared/priority";
 import { DIFFICULTY } from "../../shared/rules";
 import type { GameState } from "../../shared/types";
+import { N, st, t } from "../i18n";
 import { useGame } from "../store";
 import { ImagesInput } from "./Media";
 import { RepeatInput } from "./RepeatInput";
@@ -23,6 +24,7 @@ interface F {
   none?: string;
 }
 interface Spec {
+  /** what it is, as in "New {thing}" / "Edit {thing}" */
   title: string;
   pk: "id" | "key";
   defaults: Record<string, any>;
@@ -34,112 +36,116 @@ interface Spec {
 }
 
 const AREAS: [string, string][] = [
-  ["body", "💪 Body & health"],
-  ["mind", "📚 Mind & learning"],
-  ["career", "💼 Career & coaching"],
-  ["family", "👪 Family"],
-  ["social", "🫶 Friends & social"],
-  ["money", "💰 Money"],
-  ["home", "🏠 Home"],
-  ["fun", "🎮 Fun"],
-  ["life", "🌱 Life"],
+  ["body", N("💪 Body & health")],
+  ["mind", N("📚 Mind & learning")],
+  ["career", N("💼 Career & coaching")],
+  ["family", N("👪 Family")],
+  ["social", N("🫶 Friends & social")],
+  ["money", N("💰 Money")],
+  ["home", N("🏠 Home")],
+  ["fun", N("🎮 Fun")],
+  ["life", N("🌱 Life")],
 ];
 
 const ACH_RULES: [string, string, "n" | "metric+n" | "metric" | "none"][] = [
-  ["quests_done", "Complete N quests", "n"],
-  ["streak", "Reach an N-day streak", "n"],
-  ["level", "Reach level N", "n"],
-  ["perfect_days", "N perfect days", "n"],
-  ["metric_days", "Log a tracker on N days", "metric+n"],
-  ["metric_total", "Tracker all-time total ≥ N", "metric+n"],
-  ["metric_week_sum", "Tracker total in one week ≥ N", "metric+n"],
-  ["under_target_streak", "N days in a row at/under tracker target", "metric+n"],
-  ["metric_streak", "Log a tracker N days in a row", "metric+n"],
-  ["notes", "Keep N notes in the notebook", "n"],
-  ["metric_target", "Reach the tracker's target", "metric"],
-  ["weight_lost", "Lose N kg from first weigh-in", "n"],
-  ["bmi_below", "BMI below N", "n"],
-  ["purchases", "Buy N things", "n"],
-  ["ap_balance", "Hold N AP at once", "n"],
-  ["chests_opened", "Open N chests", "n"],
-  ["crits", "Land N critical hits", "n"],
-  ["sprints_won", "Win N sprints", "n"],
-  ["goals_done", "Complete N goals", "n"],
-  ["revives", "Revive N times", "n"],
-  ["manual", "I'll claim it myself", "none"],
+  ["quests_done", N("Complete N quests"), "n"],
+  ["streak", N("Reach an N-day streak"), "n"],
+  ["level", N("Reach level N"), "n"],
+  ["perfect_days", N("N perfect days"), "n"],
+  ["metric_days", N("Log a tracker on N days"), "metric+n"],
+  ["metric_total", N("Tracker all-time total ≥ N"), "metric+n"],
+  ["metric_week_sum", N("Tracker total in one week ≥ N"), "metric+n"],
+  ["under_target_streak", N("N days in a row at/under tracker target"), "metric+n"],
+  ["metric_streak", N("Log a tracker N days in a row"), "metric+n"],
+  ["notes", N("Keep N notes in the notebook"), "n"],
+  ["metric_target", N("Reach the tracker's target"), "metric"],
+  ["weight_lost", N("Lose N kg from first weigh-in"), "n"],
+  ["bmi_below", N("BMI below N"), "n"],
+  ["purchases", N("Buy N things"), "n"],
+  ["ap_balance", N("Hold N AP at once"), "n"],
+  ["chests_opened", N("Open N chests"), "n"],
+  ["crits", N("Land N critical hits"), "n"],
+  ["sprints_won", N("Win N sprints"), "n"],
+  ["goals_done", N("Complete N goals"), "n"],
+  ["revives", N("Revive N times"), "n"],
+  ["manual", N("I'll claim it myself"), "none"],
 ];
 
 const V_RULES: [string, string][] = [
-  ["", "No automatic check (honour system)"],
-  ["month_earned", "AP earned this month ≥ N"],
-  ["metric_week_sum", "Tracker total this week ≥ N"],
-  ["metric_total", "Tracker all-time total ≥ N"],
-  ["metric_recent", "Latest value (today/yesterday) ≤ N"],
-  ["metric_latest", "Latest value ever ≤ N"],
-  ["metric_ema", "Tracker 30-day EMA ≤ N"],
-  ["birthday", "Only on my birthday"],
-  ["json", "Advanced (JSON)"],
+  ["", N("No automatic check (honour system)")],
+  ["month_earned", N("AP earned this month ≥ N")],
+  ["metric_week_sum", N("Tracker total this week ≥ N")],
+  ["metric_total", N("Tracker all-time total ≥ N")],
+  ["metric_recent", N("Latest value (today/yesterday) ≤ N")],
+  ["metric_latest", N("Latest value ever ≤ N")],
+  ["metric_ema", N("Tracker 30-day EMA ≤ N")],
+  ["birthday", N("Only on my birthday")],
+  ["json", N("Advanced (JSON)")],
 ];
 
 function specs(s: GameState): Record<string, Spec> {
   const metricOpts: [string, string][] = s.metrics.map((m) => [m.key, `${m.emoji} ${m.name}`]);
+  // categories are stored (and compared) as written; starter ones are shown in the app's language
   const categories = [...new Set(s.shop.map((i) => i.category))];
+  const areas = AREAS.map(([k, l]): [string, string] => [k, t(l)]);
   return {
     quests: {
-      title: "Quest",
+      title: t("quest"),
       pk: "id",
       defaults: { type: "daily", title: "", emoji: "⭐", difficulty: "medium", ap: 10, xp: 20, hp_penalty: 5, polarity: 1, days: "1111111", weekly_target: 1, area: "life", active: 1 },
       fields: [
-        { k: "type", label: "Type", type: "select", options: [["daily", "Daily — due every (chosen) day"], ["weekly", "Weekly — N times a week"], ["habit", "Habit — tap any time, good or bad"], ["todo", "To-do — one-off"]] },
-        { k: "title", label: "Title", type: "text" },
+        { k: "type", label: t("Type"), type: "select", options: [["daily", t("Daily — due every (chosen) day")], ["weekly", t("Weekly — N times a week")], ["habit", t("Habit — tap any time, good or bad")], ["todo", t("To-do — one-off")]] },
+        { k: "title", label: t("Title"), type: "text" },
         // to-dos: how pressing it is comes first
         {
           k: "priority",
-          label: "Priority (Eisenhower matrix)",
+          label: t("Priority (Eisenhower matrix)"),
           type: "select",
-          options: [["", "— not sorted (no penalty) —"], ...PRIORITY_ORDER.map((p): [string, string] => [p, `${PRIORITIES[p].emoji} ${PRIORITIES[p].label} · ${PRIORITIES[p].quadrant}`])],
-          help: "Sets what a missed deadline costs. 🔥 −HP and its AP, then keeps hurting · 📅 −HP, keeps hurting, +25% AP if early · ⚡ −HP once · 🧹 nothing. Late = half pay.",
+          options: [["", t("— not sorted (no penalty) —")], ...PRIORITY_ORDER.map((p): [string, string] => [p, `${PRIORITIES[p].emoji} ${t(PRIORITIES[p].label)} · ${t(PRIORITIES[p].quadrant)}`])],
+          help: t("Sets what a missed deadline costs. 🔥 −HP and its AP, then keeps hurting · 📅 −HP, keeps hurting, +25% AP if early · ⚡ −HP once · 🧹 nothing. Late = half pay."),
           show: (d) => d.type === "todo",
         },
         {
           k: "due_date",
-          label: "Due date",
+          label: t("Due date"),
           type: "date",
-          help: "Deadline penalties need a due date (🔥 Do now defaults to today). Repeating to-dos: leave empty to use the next date on the schedule.",
+          help: t("Deadline penalties need a due date ({label} defaults to today). Repeating to-dos: leave empty to use the next date on the schedule.", {
+            label: `${PRIORITIES.do.emoji} ${t(PRIORITIES.do.label)}`,
+          }),
           show: (d) => d.type === "todo",
         },
         {
           k: "repeat_rule",
-          label: "Repeat",
+          label: t("Repeat"),
           type: "repeat",
-          none: "Doesn't repeat",
-          help: "When you finish it, the next one appears with its new due date (same priority and penalty).",
+          none: t("Doesn't repeat"),
+          help: t("When you finish it, the next one appears with its new due date (same priority and penalty)."),
           show: (d) => d.type === "todo",
         },
-        { k: "emoji", label: "Icon", type: "emoji" },
-        { k: "images", label: "Picture (optional, replaces the icon)", type: "images", max: 3 },
-        { k: "difficulty", label: "Difficulty (sets rewards)", type: "select", options: Object.entries(DIFFICULTY).map(([k, v]) => [k, `${v.label} · ${v.ap} AP · ${v.xp} XP`]) },
-        { k: "polarity", label: "Good or bad habit?", type: "select", options: [["1", "😇 Good (+AP)"], ["-1", "😈 Bad (−AP, −HP)"]], show: (d) => d.type === "habit" },
-        { k: "ap", label: "AP", type: "number", help: "Per completion (per unit if the habit has a unit)" },
+        { k: "emoji", label: t("Icon"), type: "emoji" },
+        { k: "images", label: t("Picture (optional, replaces the icon)"), type: "images", max: 3 },
+        { k: "difficulty", label: t("Difficulty (sets rewards)"), type: "select", options: Object.entries(DIFFICULTY).map(([k, v]) => [k, `${t(v.label)} · ${v.ap} AP · ${v.xp} XP`]) },
+        { k: "polarity", label: t("Good or bad habit?"), type: "select", options: [["1", t("😇 Good (+AP)")], ["-1", t("😈 Bad (−AP, −HP)")]], show: (d) => d.type === "habit" },
+        { k: "ap", label: "AP", type: "number", help: t("Per completion (per unit if the habit has a unit)") },
         { k: "xp", label: "XP", type: "number" },
         {
           k: "hp_penalty",
-          label: "HP damage",
+          label: t("HP damage"),
           type: "number",
-          help: "Dailies/weeklies: when missed. Bad habits: per tap. To-dos: when the deadline passes (half of it each extra late day for 🔥/📅).",
+          help: t("Dailies/weeklies: when missed. Bad habits: per tap. To-dos: when the deadline passes (half of it each extra late day for 🔥/📅)."),
           show: (d) => (d.type === "todo" ? !!d.priority && d.priority !== "later" : !(d.type === "habit" && Number(d.polarity) > 0)),
         },
-        { k: "unit", label: "Unit (optional)", type: "text", help: "e.g. h — then you'll be asked how many (coaching hours)", show: (d) => d.type === "habit" },
-        { k: "repeat_rule", label: "Due on", type: "repeat", none: "Specific weekdays", show: (d) => d.type === "daily" },
-        { k: "days", label: "Weekdays", type: "days", show: (d) => d.type === "daily" && !d.repeat_rule },
-        { k: "weekly_target", label: "Times per week", type: "number", show: (d) => d.type === "weekly" },
-        { k: "metric_key", label: "Auto-complete from a tracker", type: "select", options: [["", "— no, I'll tick it —"], ...metricOpts], show: (d) => d.type === "daily" || d.type === "todo" },
-        { k: "metric_op", label: "Complete when…", type: "select", options: [["logged", "anything is logged"], ["<=", "value ≤ threshold"], [">=", "value ≥ threshold"]], show: (d) => !!d.metric_key },
-        { k: "metric_value", label: "Threshold", type: "number", help: "Leave empty to follow the tracker's target", show: (d) => !!d.metric_key && d.metric_op !== "logged" },
-        { k: "area", label: "Life area", type: "select", options: AREAS },
-        { k: "notes", label: "Notes / instructions", type: "textarea", help: 'Supports **bold**, *italic*, "- " lists and links' },
-        { k: "link", label: "Link (workout video, map, website…)", type: "url" },
-        { k: "active", label: "Active", type: "bool" },
+        { k: "unit", label: t("Unit (optional)"), type: "text", help: t("e.g. h — then you'll be asked how many (coaching hours)"), show: (d) => d.type === "habit" },
+        { k: "repeat_rule", label: t("Due on"), type: "repeat", none: t("Specific weekdays"), show: (d) => d.type === "daily" },
+        { k: "days", label: t("Weekdays"), type: "days", show: (d) => d.type === "daily" && !d.repeat_rule },
+        { k: "weekly_target", label: t("Times per week"), type: "number", show: (d) => d.type === "weekly" },
+        { k: "metric_key", label: t("Auto-complete from a tracker"), type: "select", options: [["", t("— no, I'll tick it —")], ...metricOpts], show: (d) => d.type === "daily" || d.type === "todo" },
+        { k: "metric_op", label: t("Complete when…"), type: "select", options: [["logged", t("anything is logged")], ["<=", t("value ≤ threshold")], [">=", t("value ≥ threshold")]], show: (d) => !!d.metric_key },
+        { k: "metric_value", label: t("Threshold"), type: "number", help: t("Leave empty to follow the tracker's target"), show: (d) => !!d.metric_key && d.metric_op !== "logged" },
+        { k: "area", label: t("Life area"), type: "select", options: areas },
+        { k: "notes", label: t("Notes / instructions"), type: "textarea", help: t('Supports **bold**, *italic*, "- " lists and links') },
+        { k: "link", label: t("Link (workout video, map, website…)"), type: "url" },
+        { k: "active", label: t("Active"), type: "bool" },
       ],
       toBody: (d) => ({
         ...d,
@@ -151,67 +157,67 @@ function specs(s: GameState): Record<string, Spec> {
       }),
     },
     metrics: {
-      title: "Tracker",
+      title: t("tracker"),
       pk: "key",
       defaults: { key: "", name: "", emoji: "📈", unit: "", mode: "set", direction: "none", decimals: 1, active: 1 },
       fields: [
-        { k: "key", label: "Key (permanent id)", type: "text", help: "lowercase, e.g. steps, sleep, pushups", show: (d) => !d.__existing },
-        { k: "name", label: "Name", type: "text" },
-        { k: "emoji", label: "Icon", type: "emoji" },
-        { k: "unit", label: "Unit", type: "text" },
-        { k: "mode", label: "Logging", type: "select", options: [["set", "One value per day (weight, BP)"], ["add", "Adds up during the day (hours, glasses)"]] },
-        { k: "direction", label: "Which way is good?", type: "select", options: [["down", "⬇️ Lower is better"], ["up", "⬆️ Higher is better"], ["none", "— neutral —"]] },
-        { k: "target", label: "Target / budget", type: "number", step: "any" },
-        { k: "decimals", label: "Decimals", type: "number" },
-        { k: "quick", label: "Quick-add buttons", type: "text", help: "comma list, e.g. 0.5,1,2", show: (d) => d.mode === "add" },
-        { k: "active", label: "Show this tracker", type: "bool" },
-        { k: "quick_log", label: "Show in Camp's Quick log", type: "bool", help: "Order them with ⚙ on the Quick log" },
+        { k: "key", label: t("Key (permanent id)"), type: "text", help: t("lowercase, e.g. steps, sleep, pushups"), show: (d) => !d.__existing },
+        { k: "name", label: t("Name"), type: "text" },
+        { k: "emoji", label: t("Icon"), type: "emoji" },
+        { k: "unit", label: t("Unit"), type: "text" },
+        { k: "mode", label: t("Logging"), type: "select", options: [["set", t("One value per day (weight, BP)")], ["add", t("Adds up during the day (hours, glasses)")]] },
+        { k: "direction", label: t("Which way is good?"), type: "select", options: [["down", t("⬇️ Lower is better")], ["up", t("⬆️ Higher is better")], ["none", t("— neutral —")]] },
+        { k: "target", label: t("Target / budget"), type: "number", step: "any" },
+        { k: "decimals", label: t("Decimals"), type: "number" },
+        { k: "quick", label: t("Quick-add buttons"), type: "text", help: t("comma list, e.g. 0.5,1,2"), show: (d) => d.mode === "add" },
+        { k: "active", label: t("Show this tracker"), type: "bool" },
+        { k: "quick_log", label: t("Show in Camp's Quick log"), type: "bool", help: t("Order them with ⚙ on the Quick log") },
       ],
     },
     shop_items: {
-      title: "Shop item",
+      title: t("shop item"),
       pk: "id",
       defaults: { name: "", emoji: "🎁", category: "Treats", base_price: 50, tax: 1, unit: "ticket", voucher_ok: 1, min_level: 0, active: 1 },
       fields: [
-        { k: "name", label: "Name", type: "text" },
-        { k: "emoji", label: "Icon", type: "emoji" },
-        { k: "images", label: "Picture (optional)", type: "images", max: 3 },
-        { k: "category", label: "Category", type: "text", list: categories },
-        { k: "base_price", label: "Base price (AP)", type: "number" },
-        { k: "tax", label: "Tax multiplier", type: "number", step: "any", help: "1 = no tax, 3 = x3 tax" },
-        { k: "unit", label: "Unit", type: "text", help: "ticket, hour, pass…" },
-        { k: "voucher_ok", label: "Vouchers allowed", type: "bool" },
-        { k: "effect", label: "Special effect", type: "select", options: [["", "— none (real-life reward) —"], ["heal:30", "Heal 30 HP"], ["heal:60", "Heal 60 HP"], ["rest_day", "Rest day"], ["streak_freeze", "Streak shield (auto)"]] },
-        { k: "trigger_metric", label: "Required automatically when a tracker…", type: "select", options: [["", "— never —"], ...metricOpts] },
-        { k: "trigger_min", label: "…is at least", type: "number", show: (d) => !!d.trigger_metric },
-        { k: "trigger_max", label: "…and at most (empty = no limit)", type: "number", step: "any", show: (d) => !!d.trigger_metric },
-        { k: "min_level", label: "Unlocks at level", type: "number" },
-        { k: "notes", label: "Notes / T&Cs", type: "textarea", help: 'Supports **bold**, *italic*, "- " lists and links' },
-        { k: "active", label: "In stock", type: "bool" },
+        { k: "name", label: t("Name"), type: "text" },
+        { k: "emoji", label: t("Icon"), type: "emoji" },
+        { k: "images", label: t("Picture (optional)"), type: "images", max: 3 },
+        { k: "category", label: t("Category"), type: "text", list: categories },
+        { k: "base_price", label: t("Base price (AP)"), type: "number" },
+        { k: "tax", label: t("Tax multiplier"), type: "number", step: "any", help: t("1 = no tax, 3 = x3 tax") },
+        { k: "unit", label: t("Unit"), type: "text", help: t("ticket, hour, pass…") },
+        { k: "voucher_ok", label: t("Vouchers allowed"), type: "bool" },
+        { k: "effect", label: t("Special effect"), type: "select", options: [["", t("— none (real-life reward) —")], ["heal:30", t("Heal 30 HP")], ["heal:60", t("Heal 60 HP")], ["rest_day", t("Rest day")], ["streak_freeze", t("Streak shield (auto)")]] },
+        { k: "trigger_metric", label: t("Required automatically when a tracker…"), type: "select", options: [["", t("— never —")], ...metricOpts] },
+        { k: "trigger_min", label: t("…is at least"), type: "number", show: (d) => !!d.trigger_metric },
+        { k: "trigger_max", label: t("…and at most (empty = no limit)"), type: "number", step: "any", show: (d) => !!d.trigger_metric },
+        { k: "min_level", label: t("Unlocks at level"), type: "number" },
+        { k: "notes", label: t("Notes / T&Cs"), type: "textarea", help: t('Supports **bold**, *italic*, "- " lists and links') },
+        { k: "active", label: t("In stock"), type: "bool" },
       ],
       toBody: (d) => ({ ...d, effect: d.effect || null, trigger_metric: d.trigger_metric || null }),
     },
     vouchers: {
-      title: "Voucher",
+      title: t("voucher"),
       pk: "id",
       defaults: { name: "", emoji: "🎟️", discount: 0.2, scope: "all", limit_type: "infinite", limit_count: 1, active: 1, _rt: "" },
       fields: [
-        { k: "name", label: "Name", type: "text" },
-        { k: "emoji", label: "Icon", type: "emoji" },
-        { k: "images", label: "Picture (optional)", type: "images", max: 1 },
-        { k: "discount", label: "Discount (0.3 = 30% off)", type: "number", step: "0.05" },
-        { k: "description", label: "Description", type: "text" },
-        { k: "scope", label: "Applies to", type: "select", options: [["all", "All items (that allow vouchers)"], ["categories", "Only some categories"], ["items", "Only some items"]] },
-        { k: "_cats", label: "Categories", type: "multi", options: categories.map((c) => [c, c]), show: (d) => d.scope === "categories" },
-        { k: "_items", label: "Items", type: "multi", options: s.shop.map((i) => [String(i.id), `${i.emoji} ${i.name}`]), show: (d) => d.scope === "items" },
-        { k: "limit_type", label: "Usage limit", type: "select", options: [["infinite", "Unlimited"], ["once", "Once per season"], ["per_week", "Per week"], ["per_month", "Per month"]] },
-        { k: "limit_count", label: "Uses per period", type: "number", show: (d) => d.limit_type === "per_week" || d.limit_type === "per_month" },
-        { k: "condition", label: "Condition (shown as a reminder)", type: "textarea" },
-        { k: "_rt", label: "Automatic check", type: "select", options: V_RULES },
-        { k: "_rm", label: "Tracker", type: "select", options: metricOpts, show: (d) => String(d._rt).startsWith("metric") },
+        { k: "name", label: t("Name"), type: "text" },
+        { k: "emoji", label: t("Icon"), type: "emoji" },
+        { k: "images", label: t("Picture (optional)"), type: "images", max: 1 },
+        { k: "discount", label: t("Discount (0.3 = 30% off)"), type: "number", step: "0.05" },
+        { k: "description", label: t("Description"), type: "text" },
+        { k: "scope", label: t("Applies to"), type: "select", options: [["all", t("All items (that allow vouchers)")], ["categories", t("Only some categories")], ["items", t("Only some items")]] },
+        { k: "_cats", label: t("Categories"), type: "multi", options: categories.map((c) => [c, st(c)]), show: (d) => d.scope === "categories" },
+        { k: "_items", label: t("Items"), type: "multi", options: s.shop.map((i) => [String(i.id), `${i.emoji} ${i.name}`]), show: (d) => d.scope === "items" },
+        { k: "limit_type", label: t("Usage limit"), type: "select", options: [["infinite", t("Unlimited")], ["once", t("Once per season")], ["per_week", t("Per week")], ["per_month", t("Per month")]] },
+        { k: "limit_count", label: t("Uses per period"), type: "number", show: (d) => d.limit_type === "per_week" || d.limit_type === "per_month" },
+        { k: "condition", label: t("Condition (shown as a reminder)"), type: "textarea" },
+        { k: "_rt", label: t("Automatic check"), type: "select", options: V_RULES.map(([k, l]): [string, string] => [k, t(l)]) },
+        { k: "_rm", label: t("Tracker"), type: "select", options: metricOpts, show: (d) => String(d._rt).startsWith("metric") },
         { k: "_rn", label: "N", type: "number", step: "any", show: (d) => !!d._rt && d._rt !== "birthday" && d._rt !== "json" },
-        { k: "rule", label: "Rule JSON", type: "json", show: (d) => d._rt === "json", help: 'e.g. {"t":"all","rules":[{"t":"metric_latest","metric":"weight","max":55}]}' },
-        { k: "active", label: "Active", type: "bool" },
+        { k: "rule", label: t("Rule JSON"), type: "json", show: (d) => d._rt === "json", help: t("e.g. {example}", { example: '{"t":"all","rules":[{"t":"metric_latest","metric":"weight","max":55}]}' }) },
+        { k: "active", label: t("Active"), type: "bool" },
       ],
       fromRow: (r) => {
         let rule: any = null;
@@ -247,22 +253,22 @@ function specs(s: GameState): Record<string, Spec> {
       },
     },
     achievements: {
-      title: "Achievement",
+      title: t("achievement"),
       pk: "id",
       defaults: { name: "", emoji: "🏆", tier: "bronze", ap: 20, xp: 30, hidden: 0, active: 1, _t: "manual", _n: 1, _m: "weight" },
       fields: [
-        { k: "name", label: "Name", type: "text" },
-        { k: "emoji", label: "Icon", type: "emoji" },
-        { k: "description", label: "Description", type: "text" },
-        { k: "images", label: "Badge picture (optional)", type: "images", max: 1 },
-        { k: "_t", label: "Unlocks when…", type: "select", options: ACH_RULES.map(([k, l]) => [k, l]) },
-        { k: "_m", label: "Tracker", type: "select", options: metricOpts, show: (d) => ACH_RULES.find((r) => r[0] === d._t)?.[2].startsWith("metric") ?? false },
+        { k: "name", label: t("Name"), type: "text" },
+        { k: "emoji", label: t("Icon"), type: "emoji" },
+        { k: "description", label: t("Description"), type: "text" },
+        { k: "images", label: t("Badge picture (optional)"), type: "images", max: 1 },
+        { k: "_t", label: t("Unlocks when…"), type: "select", options: ACH_RULES.map(([k, l]) => [k, t(l)]) },
+        { k: "_m", label: t("Tracker"), type: "select", options: metricOpts, show: (d) => ACH_RULES.find((r) => r[0] === d._t)?.[2].startsWith("metric") ?? false },
         { k: "_n", label: "N", type: "number", step: "any", show: (d) => ["n", "metric+n"].includes(ACH_RULES.find((r) => r[0] === d._t)?.[2] ?? "") },
-        { k: "tier", label: "Tier", type: "select", options: [["bronze", "🥉 Bronze"], ["silver", "🥈 Silver"], ["gold", "🥇 Gold (+rare chest)"], ["platinum", "💎 Platinum (+epic chest)"]] },
-        { k: "ap", label: "AP reward", type: "number" },
-        { k: "xp", label: "XP reward", type: "number" },
-        { k: "hidden", label: "Secret (hidden until unlocked)", type: "bool" },
-        { k: "active", label: "Active", type: "bool" },
+        { k: "tier", label: t("Tier"), type: "select", options: [["bronze", t("🥉 Bronze")], ["silver", t("🥈 Silver")], ["gold", t("🥇 Gold (+rare chest)")], ["platinum", t("💎 Platinum (+epic chest)")]] },
+        { k: "ap", label: t("AP reward"), type: "number" },
+        { k: "xp", label: t("XP reward"), type: "number" },
+        { k: "hidden", label: t("Secret (hidden until unlocked)"), type: "bool" },
+        { k: "active", label: t("Active"), type: "bool" },
       ],
       fromRow: (r) => {
         let rule: any = {};
@@ -283,42 +289,42 @@ function specs(s: GameState): Record<string, Spec> {
       },
     },
     goals: {
-      title: "Life goal",
+      title: t("life goal"),
       pk: "id",
       defaults: { title: "", emoji: "🎯", area: "life", mode: "milestones", progress: 0, ap: 200, xp: 200 },
       fields: [
-        { k: "title", label: "Goal", type: "text" },
-        { k: "emoji", label: "Icon", type: "emoji" },
-        { k: "description", label: "Why it matters", type: "textarea", help: 'Supports **bold**, *italic*, "- " lists and links' },
-        { k: "images", label: "Vision board pictures", type: "images", max: 6 },
-        { k: "link", label: "Link (optional)", type: "url" },
-        { k: "area", label: "Life area", type: "select", options: AREAS },
-        { k: "target_date", label: "Target date", type: "date" },
-        { k: "mode", label: "Progress from", type: "select", options: [["milestones", "🚩 Milestones checklist"], ["metric", "📈 A tracker reaching a value"], ["manual", "🎚️ Manual %"]] },
-        { k: "metric_key", label: "Tracker", type: "select", options: [["", "—"], ...metricOpts], show: (d) => d.mode === "metric" },
-        { k: "start_value", label: "Start value", type: "number", step: "any", help: "Empty = your first logged value", show: (d) => d.mode === "metric" },
-        { k: "target_value", label: "Target value", type: "number", step: "any", show: (d) => d.mode === "metric" },
-        { k: "progress", label: "Progress %", type: "number", show: (d) => d.mode === "manual" },
-        { k: "ap", label: "AP reward", type: "number" },
-        { k: "xp", label: "XP reward", type: "number" },
+        { k: "title", label: t("Goal"), type: "text" },
+        { k: "emoji", label: t("Icon"), type: "emoji" },
+        { k: "description", label: t("Why it matters"), type: "textarea", help: t('Supports **bold**, *italic*, "- " lists and links') },
+        { k: "images", label: t("Vision board pictures"), type: "images", max: 6 },
+        { k: "link", label: t("Link (optional)"), type: "url" },
+        { k: "area", label: t("Life area"), type: "select", options: areas },
+        { k: "target_date", label: t("Target date"), type: "date" },
+        { k: "mode", label: t("Progress from"), type: "select", options: [["milestones", t("🚩 Milestones checklist")], ["metric", t("📈 A tracker reaching a value")], ["manual", t("🎚️ Manual %")]] },
+        { k: "metric_key", label: t("Tracker"), type: "select", options: [["", "—"], ...metricOpts], show: (d) => d.mode === "metric" },
+        { k: "start_value", label: t("Start value"), type: "number", step: "any", help: t("Empty = your first logged value"), show: (d) => d.mode === "metric" },
+        { k: "target_value", label: t("Target value"), type: "number", step: "any", show: (d) => d.mode === "metric" },
+        { k: "progress", label: t("Progress %"), type: "number", show: (d) => d.mode === "manual" },
+        { k: "ap", label: t("AP reward"), type: "number" },
+        { k: "xp", label: t("XP reward"), type: "number" },
       ],
       toBody: (d) => ({ ...d, metric_key: d.metric_key || null }),
     },
     sprints: {
-      title: "Sprint (boss raid)",
+      title: t("sprint (boss raid)"),
       pk: "id",
-      defaults: { title: "", boss: "Procrastination Slime", boss_emoji: "👾", start_date: s.today, end_date: "", ap: 150, xp: 150, _tasks: "" },
+      defaults: { title: "", boss: t("Procrastination Slime"), boss_emoji: "👾", start_date: s.today, end_date: "", ap: 150, xp: 150, _tasks: "" },
       fields: [
-        { k: "title", label: "Sprint name", type: "text" },
-        { k: "boss", label: "Boss name", type: "text", help: "Name the thing you're fighting: Sugar Dragon, Doomscroll Demon…" },
-        { k: "images", label: "Boss picture (try pixel art!)", type: "images", max: 1 },
-        { k: "boss_emoji", label: "Boss", type: "select", options: [["👾", "👾 Slime"], ["🐉", "🐉 Dragon"], ["👹", "👹 Ogre"], ["🦑", "🦑 Kraken"], ["🧟", "🧟 Zombie"], ["🤖", "🤖 Robot"], ["👻", "👻 Ghost"], ["🦖", "🦖 Rex"]] },
-        { k: "start_date", label: "Start", type: "date" },
-        { k: "end_date", label: "End", type: "date", help: "1–4 weeks works well" },
-        { k: "goal_id", label: "Part of goal", type: "select", options: [["", "—"], ...s.goals.filter((g) => g.status === "active").map((g) => [String(g.id), `${g.emoji} ${g.title}`] as [string, string])] },
-        { k: "_tasks", label: "Tasks (one per line, add * for double damage)", type: "textarea", show: (d) => !d.__existing },
-        { k: "ap", label: "AP reward", type: "number" },
-        { k: "xp", label: "XP reward", type: "number" },
+        { k: "title", label: t("Sprint name"), type: "text" },
+        { k: "boss", label: t("Boss name"), type: "text", help: t("Name the thing you're fighting: Sugar Dragon, Doomscroll Demon…") },
+        { k: "images", label: t("Boss picture (try pixel art!)"), type: "images", max: 1 },
+        { k: "boss_emoji", label: t("Boss"), type: "select", options: [["👾", t("👾 Slime")], ["🐉", t("🐉 Dragon")], ["👹", t("👹 Ogre")], ["🦑", t("🦑 Kraken")], ["🧟", t("🧟 Zombie")], ["🤖", t("🤖 Robot")], ["👻", t("👻 Ghost")], ["🦖", t("🦖 Rex")]] },
+        { k: "start_date", label: t("Start"), type: "date" },
+        { k: "end_date", label: t("End"), type: "date", help: t("1–4 weeks works well") },
+        { k: "goal_id", label: t("Part of goal"), type: "select", options: [["", "—"], ...s.goals.filter((g) => g.status === "active").map((g) => [String(g.id), `${g.emoji} ${g.title}`] as [string, string])] },
+        { k: "_tasks", label: t("Tasks (one per line, add * for double damage)"), type: "textarea", show: (d) => !d.__existing },
+        { k: "ap", label: t("AP reward"), type: "number" },
+        { k: "xp", label: t("XP reward"), type: "number" },
       ],
       toBody: (d) => {
         const { _tasks, ...rest } = d;
@@ -326,18 +332,18 @@ function specs(s: GameState): Record<string, Spec> {
       },
     },
     events: {
-      title: "Event",
+      title: t("event"),
       pk: "id",
       defaults: { title: "", emoji: "📅", kind: "event", date: s.today },
       fields: [
-        { k: "title", label: "What", type: "text" },
-        { k: "emoji", label: "Icon", type: "emoji" },
-        { k: "kind", label: "Type", type: "select", options: [["event", "📅 Event"], ["trip", "✈️ Trip / adventure"], ["milestone", "🏁 Life milestone"], ["memory", "📸 Memory"]] },
-        { k: "date", label: "Date", type: "date" },
-        { k: "end_date", label: "Until (optional)", type: "date" },
-        { k: "images", label: "Photos", type: "images", max: 12 },
-        { k: "notes", label: "Notes / story", type: "textarea", help: 'Supports **bold**, *italic*, "- " lists and links' },
-        { k: "link", label: "Link (booking, map, album…)", type: "url" },
+        { k: "title", label: t("What"), type: "text" },
+        { k: "emoji", label: t("Icon"), type: "emoji" },
+        { k: "kind", label: t("Type"), type: "select", options: [["event", t("📅 Event")], ["trip", t("✈️ Trip / adventure")], ["milestone", t("🏁 Life milestone")], ["memory", t("📸 Memory")]] },
+        { k: "date", label: t("Date"), type: "date" },
+        { k: "end_date", label: t("Until (optional)"), type: "date" },
+        { k: "images", label: t("Photos"), type: "images", max: 12 },
+        { k: "notes", label: t("Notes / story"), type: "textarea", help: t('Supports **bold**, *italic*, "- " lists and links') },
+        { k: "link", label: t("Link (booking, map, album…)"), type: "url" },
       ],
     },
   };
@@ -397,8 +403,8 @@ export function Editor({ entity, row, onClose }: { entity: string; row?: Record<
   };
 
   const remove = async () => {
-    const name = row?.title ?? row?.name ?? "this";
-    if (!confirm(`Delete “${name}”? This can't be undone (but save points can).`)) return;
+    const name = row?.title ?? row?.name;
+    if (!confirm(name ? t("Delete “{name}”? This can't be undone (but save points can).", { name }) : t("Delete this? This can't be undone (but save points can)."))) return;
     try {
       await act(`data/${entity}/${row![spec.pk]}`, {}, "DELETE");
       onClose();
@@ -407,20 +413,20 @@ export function Editor({ entity, row, onClose }: { entity: string; row?: Record<
 
   return (
     <Modal
-      title={`${existing ? "Edit" : "New"} ${spec.title.toLowerCase()}`}
+      title={t(existing ? "Edit {thing}" : "New {thing}", { thing: spec.title })}
       onClose={onClose}
       actions={
         <>
           {existing && (
             <button className="btn danger sm" onClick={remove} style={{ marginRight: "auto" }}>
-              Delete
+              {t("Delete")}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button className="btn good" onClick={save} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
+            {saving ? t("Saving…") : t("Save")}
           </button>
         </>
       }
@@ -505,7 +511,7 @@ function FieldInput({ f, value, onChange }: { f: F; value: any; onChange: (v: an
       input = <DaysInput value={value} onChange={onChange} />;
       break;
     case "repeat":
-      input = <RepeatInput value={value} onChange={onChange} today={today} noneLabel={f.none ?? "Doesn't repeat"} />;
+      input = <RepeatInput value={value} onChange={onChange} today={today} noneLabel={f.none ?? t("Doesn't repeat")} />;
       break;
     case "date":
       input = <input className="input" type="date" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
@@ -517,7 +523,7 @@ function FieldInput({ f, value, onChange }: { f: F; value: any; onChange: (v: an
           {f.list && (
             <datalist id={`dl-${f.k}`}>
               {f.list.map((x) => (
-                <option key={x} value={x} />
+                <option key={x} value={x} label={st(x) !== x ? st(x) : undefined} />
               ))}
             </datalist>
           )}

@@ -1,22 +1,23 @@
 // Hand-drawn pixel pets (pure data — used by the UI and by scripts/make-icons.mjs).
 // Every species has an egg and 4 evolved forms. A form is drawn as its left half (mirrored),
 // plus one-sided bits like tails; the face, hats and accessories are drawn on top so every
-// mood, eye style and cosmetic fits every form.
+// mood, eye style and cosmetic fits every form. Colour names are marked with N() and shown with t(name).
+import { N } from "./i18n";
 
 export const PET_COLORS: Record<string, { b: string; l: string; d: string; name: string }> = {
-  pink: { b: "#ffb3d1", l: "#ffe0ee", d: "#f07aa9", name: "Strawberry" },
-  mint: { b: "#9ff0cf", l: "#dcfff0", d: "#53c99b", name: "Matcha" },
-  sky: { b: "#a8d8ff", l: "#e2f2ff", d: "#62a9ea", name: "Soda" },
-  lemon: { b: "#ffe58a", l: "#fff6cc", d: "#efbd45", name: "Custard" },
-  lavender: { b: "#cdb8ff", l: "#ece4ff", d: "#9a7ff0", name: "Taro" },
-  peach: { b: "#ffc6a8", l: "#ffe6d9", d: "#f0956a", name: "Peach" },
-  cloud: { b: "#f1f0f7", l: "#ffffff", d: "#c4c1d8", name: "Mochi" },
-  cocoa: { b: "#c9a27e", l: "#ead6c2", d: "#9c7350", name: "Cocoa" },
-  ink: { b: "#6e6290", l: "#9a8fbd", d: "#4a3f6b", name: "Midnight" },
-  ash: { b: "#bdb7d1", l: "#e6e3f0", d: "#8e87a8", name: "Ash" },
-  shiba: { b: "#f4a75c", l: "#ffd3a1", d: "#d27a32", name: "Shiba" },
-  rust: { b: "#e0703f", l: "#f7a77c", d: "#b04a25", name: "Ember" },
-  navy: { b: "#56679e", l: "#8495c9", d: "#3a4676", name: "Navy" },
+  pink: { b: "#ffb3d1", l: "#ffe0ee", d: "#f07aa9", name: N("Strawberry") },
+  mint: { b: "#9ff0cf", l: "#dcfff0", d: "#53c99b", name: N("Matcha") },
+  sky: { b: "#a8d8ff", l: "#e2f2ff", d: "#62a9ea", name: N("Soda") },
+  lemon: { b: "#ffe58a", l: "#fff6cc", d: "#efbd45", name: N("Custard") },
+  lavender: { b: "#cdb8ff", l: "#ece4ff", d: "#9a7ff0", name: N("Taro") },
+  peach: { b: "#ffc6a8", l: "#ffe6d9", d: "#f0956a", name: N("Peach") },
+  cloud: { b: "#f1f0f7", l: "#ffffff", d: "#c4c1d8", name: N("Mochi") },
+  cocoa: { b: "#c9a27e", l: "#ead6c2", d: "#9c7350", name: N("Cocoa") },
+  ink: { b: "#6e6290", l: "#9a8fbd", d: "#4a3f6b", name: N("Midnight") },
+  ash: { b: "#bdb7d1", l: "#e6e3f0", d: "#8e87a8", name: N("Ash") },
+  shiba: { b: "#f4a75c", l: "#ffd3a1", d: "#d27a32", name: N("Shiba") },
+  rust: { b: "#e0703f", l: "#f7a77c", d: "#b04a25", name: N("Ember") },
+  navy: { b: "#56679e", l: "#8495c9", d: "#3a4676", name: N("Navy") },
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -30,7 +31,7 @@ function mix(hex: string, to: string, t: number) {
 /** Body / light / dark shades for a preset name or any "#rrggbb" colour. */
 export function petPalette(color: string) {
   if (PET_COLORS[color]) return PET_COLORS[color];
-  if (HEX.test(color)) return { b: color, l: mix(color, "#ffffff", 0.6), d: mix(color, "#2d2142", 0.28), name: "Custom" };
+  if (HEX.test(color)) return { b: color, l: mix(color, "#ffffff", 0.6), d: mix(color, "#2d2142", 0.28), name: N("Custom") };
   return PET_COLORS.pink;
 }
 

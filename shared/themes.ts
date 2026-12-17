@@ -1,19 +1,20 @@
 // Seasonal and festive looks (Settings → Look). Each theme is a set of colour tokens for light and
 // dark mode, applied over the base design in styles.css; "Original" can also take a palette or
 // your own colour. Pure data + maths, so the Worker can validate settings and tests can check
-// contrast for every theme.
+// contrast for every theme. Names and blurbs are marked with N() and shown with t(name).
+import { N } from "./i18n";
 
 export type ThemeId = "original" | "spring" | "summer" | "autumn" | "winter" | "cny";
 export type ThemeChoice = ThemeId | "auto";
 export type Tokens = Record<string, string>;
 
 export const THEMES: { id: ThemeId; name: string; emoji: string; blurb: string }[] = [
-  { id: "original", name: "Original", emoji: "🏕️", blurb: "Cosy cream and lavender (choose its colours below)" },
-  { id: "spring", name: "Spring", emoji: "🌸", blurb: "Orchids of Gardens by the Bay: soft pink and orchid purple" },
-  { id: "summer", name: "Summer", emoji: "🏖️", blurb: "Sentosa sand and sea, with National Day red-and-white bunting and fireworks" },
-  { id: "autumn", name: "Autumn", emoji: "🏮", blurb: "Mid-Autumn lanterns floating up and a big full moon" },
-  { id: "winter", name: "Winter", emoji: "❄️", blurb: "Orchard Road Christmas lights and gentle snow" },
-  { id: "cny", name: "Lunar New Year", emoji: "🧧", blurb: "Red and gold: lanterns, mandarin oranges and ang baos" },
+  { id: "original", name: N("Original"), emoji: "🏕️", blurb: N("Cosy cream and lavender (choose its colours below)") },
+  { id: "spring", name: N("Spring"), emoji: "🌸", blurb: N("Orchids of Gardens by the Bay: soft pink and orchid purple") },
+  { id: "summer", name: N("Summer"), emoji: "🏖️", blurb: N("Sentosa sand and sea, with National Day red-and-white bunting and fireworks") },
+  { id: "autumn", name: N("Autumn"), emoji: "🏮", blurb: N("Mid-Autumn lanterns floating up and a big full moon") },
+  { id: "winter", name: N("Winter"), emoji: "❄️", blurb: N("Orchard Road Christmas lights and gentle snow") },
+  { id: "cny", name: N("Lunar New Year"), emoji: "🧧", blurb: N("Red and gold: lanterns, mandarin oranges and ang baos") },
 ];
 export const THEME_CHOICES: ThemeChoice[] = ["auto", ...THEMES.map((t) => t.id)];
 
@@ -187,10 +188,10 @@ const THEME_TOKENS: Record<Exclude<ThemeId, "original">, Theme> = {
 // Original: hand-picked palettes, or your own colour (shades worked out to stay readable).
 // ---------------------------------------------------------------------------
 export const PALETTES: { id: string; name: string; emoji: string; light: Tokens; dark: Tokens }[] = [
-  { id: "classic", name: "Classic", emoji: "💜", light: {}, dark: {} },
+  { id: "classic", name: N("Classic"), emoji: "💜", light: {}, dark: {} },
   {
     id: "sakura",
-    name: "Sakura",
+    name: N("Sakura"),
     emoji: "🌷",
     light: {
       "--bg": "#fdf0f4", "--bg-dot": "#f5d5e1", "--panel": "#fffafc", "--panel-2": "#ffedf3", "--grid": "#f0dae3",
@@ -205,7 +206,7 @@ export const PALETTES: { id: string; name: string; emoji: string; light: Tokens;
   },
   {
     id: "matcha",
-    name: "Matcha",
+    name: N("Matcha"),
     emoji: "🍵",
     light: {
       "--bg": "#f2f4e3", "--bg-dot": "#dde2c0", "--panel": "#fbfcf2", "--panel-2": "#edf1d8", "--grid": "#dfe4c6",
@@ -220,7 +221,7 @@ export const PALETTES: { id: string; name: string; emoji: string; light: Tokens;
   },
   {
     id: "ocean",
-    name: "Ocean",
+    name: N("Ocean"),
     emoji: "🌊",
     light: {
       "--bg": "#edf5fb", "--bg-dot": "#cde2f1", "--panel": "#f9fcff", "--panel-2": "#e5f1fb", "--grid": "#d4e5f1",
@@ -235,7 +236,7 @@ export const PALETTES: { id: string; name: string; emoji: string; light: Tokens;
   },
   {
     id: "sunset",
-    name: "Sunset",
+    name: N("Sunset"),
     emoji: "🌅",
     light: {
       "--bg": "#fff0e5", "--bg-dot": "#f5d6c0", "--panel": "#fffaf5", "--panel-2": "#ffecdc", "--grid": "#efdac9",
@@ -250,7 +251,7 @@ export const PALETTES: { id: string; name: string; emoji: string; light: Tokens;
   },
   {
     id: "kopi",
-    name: "Kopi",
+    name: N("Kopi"),
     emoji: "☕",
     light: {
       "--bg": "#f6eee4", "--bg-dot": "#e5d4bf", "--panel": "#fffbf6", "--panel-2": "#f4e8d9", "--grid": "#e6dacb",

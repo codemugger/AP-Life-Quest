@@ -2,6 +2,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { mediaUrl, uploadMedia } from "../api";
 import { useFx } from "../fx";
+import { t } from "../i18n";
 import { parseImages, prepareImage, type PicMode } from "../media";
 import { Modal } from "./ui";
 
@@ -37,7 +38,7 @@ export function Gallery({ images, title }: { images: string | null | undefined; 
     <>
       <div className="gallery">
         {ids.map((id, i) => (
-          <button key={id} className="thumb" onClick={() => setOpen(i)} aria-label="View picture">
+          <button key={id} className="thumb" onClick={() => setOpen(i)} aria-label={t("View picture")}>
             <MediaImg id={id} size="100%" />
           </button>
         ))}
@@ -96,15 +97,15 @@ export function ImagesInput({ value, onChange, max = 6 }: { value: string | null
               <MediaImg id={id} size="100%" />
               <div className="thumb-tools">
                 {i > 0 && (
-                  <button type="button" onClick={() => save([id, ...ids.filter((x) => x !== id)])} title="Make this the cover / icon" aria-label="Make cover">
+                  <button type="button" onClick={() => save([id, ...ids.filter((x) => x !== id)])} title={t("Make this the cover / icon")} aria-label={t("Make cover")}>
                     ⭐
                   </button>
                 )}
-                <button type="button" onClick={() => save(ids.filter((x) => x !== id))} aria-label="Remove picture">
+                <button type="button" onClick={() => save(ids.filter((x) => x !== id))} aria-label={t("Remove picture")}>
                   ✕
                 </button>
               </div>
-              {i === 0 && <span className="cover-tag">cover</span>}
+              {i === 0 && <span className="cover-tag">{t("cover")}</span>}
             </div>
           ))}
         </div>
@@ -112,12 +113,12 @@ export function ImagesInput({ value, onChange, max = 6 }: { value: string | null
       {ids.length < max && (
         <div className="row wrap">
           <button type="button" className="btn sm" disabled={busy} onClick={() => photo.current?.click()}>
-            📷 Add photo
+            {t("📷 Add photo")}
           </button>
           <button type="button" className="btn sm violet" disabled={busy} onClick={() => pixel.current?.click()}>
-            👾 Add as pixel art
+            {t("👾 Add as pixel art")}
           </button>
-          {busy && <span className="small muted">Uploading…</span>}
+          {busy && <span className="small muted">{t("Uploading…")}</span>}
         </div>
       )}
       <input ref={photo} type="file" accept="image/*" className="hide" onChange={(e) => (add(e.target.files?.[0], "photo"), (e.target.value = ""))} />
@@ -128,10 +129,10 @@ export function ImagesInput({ value, onChange, max = 6 }: { value: string | null
 
 export function LinkButton({ href }: { href: string | null | undefined }) {
   if (!href) return null;
-  let label = "Open link";
+  let label = t("Open link");
   try {
     const host = new URL(href).hostname.replace(/^www\./, "");
-    label = /youtube|youtu\.be/.test(host) ? "▶ Watch" : /maps|goo\.gl/.test(host) ? "📍 Map" : `🔗 ${host}`;
+    label = /youtube|youtu\.be/.test(host) ? t("▶ Watch") : /maps|goo\.gl/.test(host) ? t("📍 Map") : `🔗 ${host}`;
   } catch {}
   return (
     <a className="btn sm" href={href} target="_blank" rel="noopener noreferrer nofollow">

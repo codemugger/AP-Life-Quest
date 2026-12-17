@@ -3,8 +3,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Fx, GameState } from "../shared/types";
 import { COSMETICS, evolvesAt, formName } from "../shared/levels";
 import { prettyDate } from "../shared/dates";
+import { joinList, st, t, tp, trServer, tx } from "./i18n";
 import { sfx } from "./sound";
-import { Chest, lookOf, Pet, type PetLook } from "./sprites";
+import { Chest, lookOf, Pet, rarityName, type PetLook } from "./sprites";
 
 interface FxApi {
   play: (list: Fx[], state?: GameState) => void;
@@ -46,6 +47,30 @@ if (typeof window !== "undefined")
 
 const CONFETTI_COLORS = ["#ff8fc1", "#4fd1a5", "#5ab8ff", "#ffd84d", "#7c5cff", "#ffb08a"];
 
+/** A chest by rarity, e.g. "rare chest" (the tag shows it in capitals). */
+const chestName = (rarity: string) => t("{rarity} chest", { rarity: rarityName(rarity) });
+/** A hat, face or scene's name in the app's language (undefined if unknown). */
+const lookName = (id: string | undefined) => {
+  const c = COSMETICS.find((h) => h.id === id);
+  return c ? t(c.name) : undefined;
+};
+/**
+ * A line from a day report ("🏃 Morning walk", "📝 Tax form (2d late)", "🍔 Waiver Ticket (60 AP)"): the emoji
+ * stays, a starter title and the note in brackets come out in the app's language.
+ */
+function reportItem(x: string) {
+  const sp = x.indexOf(" ");
+  const emoji = x.slice(0, sp + 1);
+  const rest = x.slice(sp + 1);
+  const m = / \((deadline|(\d+)d late|(-?[\d,.]+) AP)\)$/.exec(rest);
+  if (!m) return emoji + st(rest);
+  const title = st(rest.slice(0, m.index));
+  if (m[1] === "deadline") return emoji + t("{title} (deadline)", { title });
+  if (m[2]) return emoji + t("{title} ({n}d late)", { title, n: m[2] });
+  return emoji + t("{title} ({ap} AP)", { title, ap: m[3] });
+}
+const reportList = (xs: string[]) => joinList(xs.map(reportItem));
+
 export function FxProvider({ children }: { children: ReactNode }) {
   const [floats, setFloats] = useState<Float[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -55,8 +80,8 @@ export function FxProvider({ children }: { children: ReactNode }) {
 
   const addToast = useCallback((msg: string, emoji = "✨", tone = "") => {
     const id = uid++;
-    setToasts((t) => [...t.slice(-3), { id, msg, emoji, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === "error" ? 4500 : 3200);
+    setToasts((ts) => [...ts.slice(-3), { id, msg, emoji, tone }]);
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), tone === "error" ? 4500 : 3200);
   }, []);
 
   const float = useCallback((text: string, cls: string, i: number) => {
@@ -91,9 +116,9 @@ export function FxProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const play = useCallback(
-    (list: Fx[], st?: GameState) => {
+    (list: Fx[], gs?: GameState) => {
       let i = 0;
-      const s = st?.settings;
+      const s = gs?.settings;
       const reports: Extract<Fx, { t: "report" }>[] = [];
       const add: Modal[] = [];
       for (const f of list) {
@@ -101,7 +126,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
           case "ap":
             float(`${f.v > 0 ? "+" : ""}${f.v} AP`, f.v < 0 ? "neg" : f.crit ? "crit" : "", i++);
             if (f.crit) {
-              float("CRITICAL!", "crit", i++);
+              float(t("CRITICAL!"), "crit", i++);
               sfx.crit();
               shake();
             } else if (f.v > 0) sfx.coin();
@@ -120,30 +145,34 @@ export function FxProvider({ children }: { children: ReactNode }) {
             }
             break;
           case "levelup":
-            add.push({ kind: "levelup", level: f.level, title: f.title, stage: st?.player.stage ?? 1, look: s ? lookOf(s) : {} });
+            add.push({ kind: "levelup", level: f.level, title: f.title, stage: gs?.player.stage ?? 1, look: s ? lookOf(s) : {} });
             break;
           case "achievement":
             sfx.achievement();
-            addToast(`Achievement unlocked: ${f.name}${f.ap ? ` (+${f.ap} AP)` : ""}`, f.emoji, "gold");
+            addToast(
+              f.ap ? t("Achievement unlocked: {name} (+{ap} AP)", { name: st(f.name), ap: f.ap }) : t("Achievement unlocked: {name}", { name: st(f.name) }),
+              f.emoji,
+              "gold",
+            );
             break;
           case "chest":
-            addToast(`You found a ${f.rarity} chest! (${f.source})`, "🎁", "gold");
+            addToast(t("You found a {chest}! ({source})", { chest: chestName(f.rarity), source: trServer(f.source) }), "🎁", "gold");
             break;
           case "loot":
             add.push({ kind: "loot", fx: f });
             break;
           case "fainted":
-            add.push({ kind: "fainted", ap: f.ap_lost, pet: s?.pet_name ?? "Your pet", need: s?.revive_quests ?? 3 });
+            add.push({ kind: "fainted", ap: f.ap_lost, pet: s?.pet_name ?? t("Your pet"), need: s?.revive_quests ?? 3 });
             break;
           case "revived":
-            add.push({ kind: "revived", pet: s?.pet_name ?? "Your pet", stage: st?.player.stage ?? 1, look: s ? lookOf(s) : {} });
+            add.push({ kind: "revived", pet: s?.pet_name ?? t("Your pet"), stage: gs?.player.stage ?? 1, look: s ? lookOf(s) : {} });
             break;
           case "hat":
-            addToast(`New look unlocked: ${COSMETICS.find((h) => h.id === f.hat)?.name ?? f.hat}! Try it in the Camp wardrobe.`, "🎀", "gold");
+            addToast(t("New look unlocked: {name}! Try it in the Camp wardrobe.", { name: lookName(f.hat) ?? f.hat }), "🎀", "gold");
             break;
           case "boss":
             if (f.won) add.push({ kind: "boss", title: f.title, boss: f.boss, won: true });
-            else addToast(`${f.boss} escaped… sprint "${f.title}" ended.`, "💨");
+            else addToast(t('{boss} escaped… sprint "{title}" ended.', { boss: st(f.boss), title: st(f.title) }), "💨");
             break;
           case "goal":
             add.push({ kind: "goal", title: f.title, emoji: f.emoji });
@@ -155,7 +184,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
             reports.push(f);
             break;
           case "toast":
-            addToast(f.msg, f.emoji);
+            addToast(trServer(f.msg), f.emoji);
             break;
         }
       }
@@ -208,10 +237,10 @@ export function FxProvider({ children }: { children: ReactNode }) {
         </div>
       ))}
       <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`panel toast ${t.tone === "gold" ? "tinted" : ""}`} style={t.tone === "error" ? { background: "#ffe1e1", color: "#3b0d0d" } : undefined}>
-            <span className="t-emoji">{t.emoji}</span>
-            <span>{t.msg}</span>
+        {toasts.map((ts) => (
+          <div key={ts.id} className={`panel toast ${ts.tone === "gold" ? "tinted" : ""}`} style={ts.tone === "error" ? { background: "#ffe1e1", color: "#3b0d0d" } : undefined}>
+            <span className="t-emoji">{ts.emoji}</span>
+            <span>{ts.msg}</span>
           </div>
         ))}
       </div>
@@ -230,7 +259,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
 }
 
 function ModalBody({ m, close }: { m: Modal; close: () => void }) {
-  const ok = (label = "Yay!") => (
+  const ok = (label = t("Yay!")) => (
     <div className="modal-actions" style={{ justifyContent: "center" }}>
       <button className="btn primary" onClick={close} autoFocus>
         {label}
@@ -238,37 +267,35 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
     </div>
   );
   switch (m.kind) {
-    case "levelup":
+    case "levelup": {
+      const stage = evolvesAt(m.level);
+      const form = stage === null ? "" : formName(m.look.species ?? "cat", stage);
       return (
         <div className="celebrate">
-          <div className="px-font tiny muted">LEVEL UP!</div>
+          <div className="px-font tiny muted">{t("LEVEL UP!")}</div>
           <div style={{ display: "flex", justifyContent: "center", margin: "10px 0" }}>
             <Pet stage={m.stage} mood="happy" {...m.look} scale={6} className="pet-sprite" />
           </div>
-          <h3>Level {m.level}</h3>
-          <p>
-            You are now a <b>{m.title}</b>! HP fully restored and a chest dropped. 🎁
-          </p>
-          {evolvesAt(m.level) !== null && (
-            <p>
-              ✨ Your pet evolved into <b>{formName(m.look.species ?? "cat", evolvesAt(m.level)!)}</b>!
-            </p>
-          )}
-          {ok("Let's go!")}
+          <h3>{t("Level {n}", { n: m.level })}</h3>
+          <p>{tx("You are now a {title}! HP fully restored and a chest dropped. 🎁", { title: <b>{t(m.title)}</b> })}</p>
+          {stage !== null && <p>{tx("✨ Your pet evolved into {form}!", { form: <b>{t(form)}</b> })}</p>}
+          {ok(t("Let's go!"))}
         </div>
       );
+    }
     case "loot": {
       const f = m.fx;
       return (
         <div className={`celebrate rarity-${f.rarity}`}>
-          <span className="rarity-tag">{f.rarity} chest</span>
+          <span className="rarity-tag">{chestName(f.rarity)}</span>
           <div style={{ display: "flex", justifyContent: "center", margin: "14px 0" }} className="glow">
             <Chest rarity={f.rarity} scale={8} />
           </div>
           <h3>+{f.ap} AP · +{f.xp} XP</h3>
-          {f.item && <p>🎒 Bonus item: <b>{f.item}</b> (in your Bag)</p>}
-          {f.hat && <p>🎀 New look: <b>{COSMETICS.find((h) => h.id === f.hat)?.name}</b>!</p>}
-          {ok("Sweet!")}
+          {/* the item comes as "🎟️ Name": trServer keeps the emoji and translates a starter name */}
+          {f.item && <p>{tx("🎒 Bonus item: {item} (in your Bag)", { item: <b>{trServer(f.item)}</b> })}</p>}
+          {f.hat && <p>{tx("🎀 New look: {name}!", { name: <b>{lookName(f.hat)}</b> })}</p>}
+          {ok(t("Sweet!"))}
         </div>
       );
     }
@@ -276,14 +303,12 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
       return (
         <div className="celebrate">
           <div className="big">😵</div>
-          <h3>{m.pet} fainted!</h3>
-          <p>
-            HP hit zero. You lost <b>{m.ap} AP</b> and your streak. While fainted, quests pay half.
-          </p>
+          <h3>{t("{pet} fainted!", { pet: m.pet })}</h3>
+          <p>{tx("HP hit zero. You lost {ap} and your streak. While fainted, quests pay half.", { ap: <b>{m.ap} AP</b> })}</p>
           <p className="ink2">
-            Revive {m.pet} by completing <b>{m.need} quests</b>. You can do this. 💪
+            {tx("Revive {pet} by completing {quests}. You can do this. 💪", { pet: m.pet, quests: <b>{tp(m.need, "{n} quest", "{n} quests")}</b> })}
           </p>
-          {ok("I'll get back up")}
+          {ok(t("I'll get back up"))}
         </div>
       );
     case "revived":
@@ -292,8 +317,8 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
           <div style={{ display: "flex", justifyContent: "center", margin: "10px 0" }}>
             <Pet stage={m.stage} mood="happy" {...m.look} scale={6} className="pet-sprite" />
           </div>
-          <h3>{m.pet} is back!</h3>
-          <p>Revived with half HP. Welcome back, hero.</p>
+          <h3>{t("{pet} is back!", { pet: m.pet })}</h3>
+          <p>{t("Revived with half HP. Welcome back, hero.")}</p>
           {ok()}
         </div>
       );
@@ -301,37 +326,35 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
       return (
         <div className="celebrate">
           <div className="big">{m.emoji}</div>
-          <h3>Goal complete!</h3>
-          <p>
-            <b>{m.title}</b>, done. A legendary chest is waiting for you. 🌟
-          </p>
-          {ok("Legendary!")}
+          <h3>{t("Goal complete!")}</h3>
+          <p>{tx("{title}, done. A legendary chest is waiting for you. 🌟", { title: <b>{st(m.title)}</b> })}</p>
+          {ok(t("Legendary!"))}
         </div>
       );
     case "boss":
       return (
         <div className="celebrate">
           <div className="big">⚔️</div>
-          <h3>Boss defeated!</h3>
-          <p>
-            You beat <b>{m.boss}</b> and finished the sprint “{m.title}”. Epic chest dropped!
-          </p>
-          {ok("Victory!")}
+          <h3>{t("Boss defeated!")}</h3>
+          <p>{tx("You beat {boss} and finished the sprint “{title}”. Epic chest dropped!", { boss: <b>{st(m.boss)}</b>, title: st(m.title) })}</p>
+          {ok(t("Victory!"))}
         </div>
       );
     case "court":
       return (
         <div>
-          <div className="modal-title">⚖️ Calorie Court summons</div>
+          <div className="modal-title">{t("⚖️ Calorie Court summons")}</div>
           <p>
-            {prettyDate(m.fx.date)} landed in the <b>{m.fx.item}</b> band. You must use one ({m.fx.price} AP at full price).
+            {tx("{date} landed in the {item} band. You must use one ({price} AP at full price).", {
+              date: prettyDate(m.fx.date),
+              item: <b>{st(m.fx.item)}</b>,
+              price: m.fx.price,
+            })}
           </p>
-          <p className="ink2 small">
-            Settle it before the day closes to use a voucher or a ticket from your Bag. Otherwise it's auto-billed at full price.
-          </p>
+          <p className="ink2 small">{t("Settle it before the day closes to use a voucher or a ticket from your Bag. Otherwise it's auto-billed at full price.")}</p>
           <div className="modal-actions">
             <button className="btn" onClick={close}>
-              Later
+              {t("Later")}
             </button>
             <button
               className="btn primary"
@@ -340,7 +363,7 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
                 close();
               }}
             >
-              Settle now
+              {t("Settle now")}
             </button>
           </div>
         </div>
@@ -349,23 +372,28 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
       const hp = m.days.reduce((a, d) => a + d.hp, 0);
       return (
         <div>
-          <div className="modal-title">📜 While you were away</div>
+          <div className="modal-title">{t("📜 While you were away")}</div>
           <div className="list">
             {m.days.map((d) => (
               <div className="li" key={d.date} style={{ alignItems: "flex-start" }}>
                 <div style={{ fontSize: 24 }}>{d.rest ? "🏖️" : d.perfect && !d.late?.length ? "🌟" : d.missed.length || d.late?.length ? "😿" : "✅"}</div>
                 <div className="grow">
                   <b>{prettyDate(d.date)}</b>{" "}
-                  <span className="muted small">{d.rest ? "rest day" : `${d.done}/${d.due} dailies`}</span>
-                  {d.missed.length > 0 && !d.rest && <div className="small ink2">Missed: {d.missed.join(", ")}</div>}
-                  {!!d.late?.length && !d.rest && <div className="small neg">⏰ To-dos late: {d.late.join(", ")}</div>}
+                  <span className="muted small">{d.rest ? t("rest day") : t("{done}/{due} dailies", { done: d.done, due: d.due })}</span>
+                  {d.missed.length > 0 && !d.rest && <div className="small ink2">{t("Missed: {list}", { list: reportList(d.missed) })}</div>}
+                  {!!d.late?.length && !d.rest && <div className="small neg">{t("⏰ To-dos late: {list}", { list: reportList(d.late) })}</div>}
                   {d.promises && (
                     <div className={`small ${d.promises.broken.length && !d.rest ? "neg" : "pos"}`}>
-                      🎯 Promises kept {d.promises.kept}/{d.promises.kept + d.promises.broken.length}
-                      {d.promises.broken.length > 0 && `: broke ${d.promises.broken.join(", ")}`}
+                      {d.promises.broken.length > 0
+                        ? t("🎯 Promises kept {kept}/{total}: broke {list}", {
+                            kept: d.promises.kept,
+                            total: d.promises.kept + d.promises.broken.length,
+                            list: reportList(d.promises.broken),
+                          })
+                        : t("🎯 Promises kept {kept}/{total}", { kept: d.promises.kept, total: d.promises.kept + d.promises.broken.length })}
                     </div>
                   )}
-                  {d.billed.length > 0 && <div className="small neg">Auto-billed: {d.billed.join(", ")}</div>}
+                  {d.billed.length > 0 && <div className="small neg">{t("Auto-billed: {list}", { list: reportList(d.billed) })}</div>}
                 </div>
                 <div className="small num" style={{ textAlign: "right" }}>
                   {d.hp !== 0 && <div className={d.hp < 0 ? "neg" : "pos"}>{d.hp > 0 ? "+" : ""}{d.hp} HP</div>}
@@ -375,9 +403,9 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
             ))}
           </div>
           <p className="small ink2" style={{ marginTop: 10 }}>
-            {hp < 0 ? `${m.pet} took ${-hp} damage. Let's make today a good one!` : `${m.pet} is proud of you!`}
+            {hp < 0 ? t("{pet} took {n} damage. Let's make today a good one!", { pet: m.pet, n: -hp }) : t("{pet} is proud of you!", { pet: m.pet })}
           </p>
-          {ok("Onward!")}
+          {ok(t("Onward!"))}
         </div>
       );
     }
