@@ -58,6 +58,8 @@ Update this line, "Release history" and "Open items" every time you ship.
 
 1. One feature per branch from `main` (`feature/…`, `fix/…`). Bump the version in **four** places: `package.json`, `package-lock.json` (root `version`, two spots near the top) and `VERSION` in `worker/game/api.ts`.
 2. User-facing changes also update the README (features + structure) and **both** Guide versions: `src/pages/Guide.tsx` (English) and `src/pages/GuideZh.tsx` (Chinese chapters).
+   `learn/` is Anson's coding course built on this repo: if a change touches a file a lesson tours or a lab edits
+   (`git grep "<path>" learn/`), update that lesson in the same branch.
 3. Before handing over, run:
    - typecheck, `npx vitest run` and `npm run build`;
    - the e2e suite on the scratch DB;
