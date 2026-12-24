@@ -33,6 +33,25 @@ export function useGame() {
   return s;
 }
 
+/**
+ * Something the game state doesn't carry (the garden, life skills, postcards), read from the server. It's
+ * read again whenever the state changes, and the last answer stays on screen meanwhile.
+ */
+export function useServer<T>(path: string): { data: T | null; error: string } {
+  const { state } = useGame();
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    api<T>(g(path)).then(
+      (d) => live && (setData(d), setError("")),
+      (e) => live && setError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => void (live = false);
+  }, [path, state]);
+  return { data, error };
+}
+
 export function GameProvider({ children, onLoggedOut }: { children: (loading: boolean) => ReactNode; onLoggedOut: () => void }) {
   const fx = useFx();
   const { change: changeLang } = useLang();

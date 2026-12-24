@@ -31,6 +31,21 @@
 .sa-rover { animation: sa-rover 16s ease-in-out infinite alternate; }
 @keyframes sa-rover { to { transform: translateX(14px); } }
 
+/* what levels bring to Camp (CampExtras.tsx) */
+.sa-kite { animation: sa-kite 6s ease-in-out infinite alternate; }
+@keyframes sa-kite { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+.sa-balloon { animation: sa-balloon 48s ease-in-out infinite alternate; }
+@keyframes sa-balloon { 0% { transform: translate(-10px, 2px); } 25% { transform: translate(-4px, -2px); } 50% { transform: translate(2px, 1px); } 75% { transform: translate(8px, -3px); } 100% { transform: translate(14px, 0); } }
+.sa-boat { animation: sa-boat 70s linear infinite; }
+@keyframes sa-boat { from { transform: translateX(-24px); } to { transform: translateX(264px); } }
+.sa-aurora { animation: sa-aurora 9s ease-in-out infinite alternate; }
+@keyframes sa-aurora { from { transform: translate(-6px, -1px) scaleY(0.85); } to { transform: translate(8px, 2px) scaleY(1.15); } }
+.sa-firefly { animation: sa-firefly 6s ease-in-out infinite; }
+@keyframes sa-firefly { 0%, 100% { transform: translate(0, 0); opacity: 0.2; } 30% { transform: translate(4px, -4px); opacity: 1; } 60% { transform: translate(-3px, -7px); opacity: 0.35; } 80% { transform: translate(2px, -2px); opacity: 1; } }
+/* small pictures of them hold still */
+.still * { animation: none !important; }
+.still .sa-firefly { opacity: 1; }
+
 /* ---- the pet's idle moments: wanders a few steps, turns, rests by the fire, hops when tapped ---- */
 .pet-walk { display: inline-block; }
 .stage.alive .pet-walk { animation: pet-wander 32s ease-in-out infinite; }
@@ -58,4 +73,5 @@
 @media (prefers-reduced-motion: reduce) {
   .scene-art *, .stage.alive .pet-walk, .stage.alive .shadow { animation: none !important; }
   .sa-shoot, .sa-petal, .sa-smoke, .sa-spark { display: none; }
+  .sa-boat { transform: translateX(110px); }
 }

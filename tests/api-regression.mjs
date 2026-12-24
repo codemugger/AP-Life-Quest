@@ -735,6 +735,149 @@ fs = await fstate();
 ok(fs.settings.lang === "zh" && fs.settings.music === false && fs.settings.music_volume === 15, "a factory reset keeps your language and music choice");
 ok((await owner.del(`/characters/${F}`, { confirm: "Fixes" })).status === 200, "the test character is cleaned up");
 
+// ================= v3: homes, sky, festive items, garden, skills, postcards, welcome back (its own character) =================
+const V = (await owner.post("/characters", { name: "World", pet_name: "Mochi", template: "starter" })).data.id;
+const w3 = (p) => `/c/${V}${p}`;
+const wpost = (p, b) => owner.post(w3(p), b);
+const wput = (b) => owner.put(w3("/settings"), b);
+const wget = async (p) => (await owner.get(w3(p))).data;
+await wpost("/process");
+let ws = await wget("/state");
+ok(ws.settings.home === "" && ws.settings.sky === "clock" && ws.settings.wear === null && ws.settings.extras_off.length === 0, "a new character has the newest home, a sky that follows the clock and no outfit");
+ok((await wput({ home: "attap" })).status === 400 && (await wput({ home: "castle" })).status === 400 && (await wput({ home: "tent" })).status === 200, "a home needs its level");
+ok((await wput({ wear: "scarf" })).status === 400 && (await wput({ wear: "crown" })).status === 400 && (await wput({ hat: "scarf" })).status === 400, "an outfit needs its level, and its own slot");
+ok((await wput({ sky: "green" })).status === 400 && (await wput({ sky: "mode" })).status === 200 && (await wput({ sky: "clock" })).status === 200, "the sky follows the clock or the mode");
+ok((await wput({ extras_off: ["ufo"] })).status === 400 && (await wput({ extras_off: "kite" })).status === 400 && (await wput({ extras_off: ["kite", "kite"] })).status === 200, "only real Camp extras can be hidden");
+await wpost("/ledger/adjust", { xp: 100000, description: "test: high level" });
+ok((await wput({ home: "supertree" })).status === 200 && (await wput({ wear: "wings", home: "" })).status === 200, "…and with the level they work");
+const month = Number(ws.today.slice(5, 7));
+const [offItem, offName] = month === 8 ? ["santa", "Christmas"] : ["ndcap", "National Day"];
+const off = await wput({ hat: offItem });
+ok(off.status === 400 && off.data.error.includes(offName), `festive items stay away out of season (${off.data.error})`);
+ok(ws.festive === null || (ws.festive.need === 20 && ["xmas", "cny", "nday"].includes(ws.festive.id)), `the state says which festival is on (${ws.festive?.id ?? "none"})`);
+if (ws.festive) {
+  const mine = { xmas: ["santa", "xmasscarf"], cny: ["lion", "tang"], nday: ["ndcap", "ndtee"] }[ws.festive.id];
+  ok((await wput({ hat: mine[0], wear: mine[1] })).status === 200, "in season you can wear them");
+  const wh = (await wpost("/data/quests", { type: "habit", title: "Festive habit", emoji: "🎄", ap: 1, xp: 1 })).data.data.id;
+  const need = ws.festive.need - (await wget("/state")).festive.done;
+  let kept = null;
+  for (let i = 0; i < need; i++) kept = (await wpost(`/quests/${wh}/complete`, {})).data.fx.find((x) => x.t === "kept") ?? kept;
+  ws = await wget("/state");
+  ok(kept?.items.join() === mine.join() && ws.festive.kept && mine.every((x) => ws.settings.hats.includes(x)), `20 quests in a festival week keep its hat and outfit (${kept?.items})`);
+}
+
+// a made-up fortnight: a good week with a Sunday to close, then days away
+ws = await wget("/state");
+const wd = (d) => (new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7;
+const sun = later(ws.closed, -((wd(ws.closed) + 1) % 7)); // the last closed Sunday
+const mon = later(sun, -6);
+const daily = (await wpost("/data/quests", { type: "daily", title: "Garden daily", emoji: "🌷", ap: 5, xp: 30, area: "mind", hp_penalty: 0 })).data.data.id;
+const we2 = await wget("/export");
+const wt = we2.tables;
+ok(wt.garden !== undefined && wt.postcards !== undefined, "backups carry the garden and the postcards");
+wt.quests = wt.quests.filter((q) => q.id === daily).map((q) => ({ ...q, created_at: later(mon, -30) }));
+wt.seasons[0].started_at = later(mon, -30);
+const base = { quest_id: daily, qty: 1, auto: 0, season_id: wt.seasons[0].id };
+wt.quest_log = [0, 1, 2, 3, 4, 5].map((i) => ({ ...base, id: 5000 + i, ledger_id: 5000 + i, date: later(mon, i), created_at: `${later(mon, i)} 04:00:00` }));
+wt.ledger = wt.ledger.filter((l) => l.source !== "quest");
+wt.ledger.push(...wt.quest_log.map((l) => ({ id: l.id, ts: l.created_at, date: l.date, kind: "earn", ap: 5, xp: 30, hp: 0, source: "quest", ref_id: daily, description: "🌷 Garden daily", crit: 0, voided: 0, season_id: base.season_id })));
+Object.assign(wt, { promises: [], garden: [], postcards: [], day_closures: [], rest_days: [] });
+Object.assign(wt.player[0], { last_processed: later(sun, -1), idle_days: 0, welcome_left: 0 });
+ok((await wpost("/import", we2)).status === 200, "a made-up fortnight imports");
+const wfx = [];
+for (let i = 0; i < 20; i++) {
+  const r = (await wpost("/process")).data;
+  wfx.push(...r.fx);
+  if (!(r.remaining > 0)) break;
+}
+const sent = wfx.filter((x) => x.t === "postcard");
+ok(sent.length === 1 && sent[0].card.week === mon && sent[0].card.light === "day" && !!sent[0].card.pet.species, `a good week sends one postcard (${sent[0]?.card.place})`);
+const wa = await wget("/postcards");
+ok(wa.cards.length === 1 && wa.cards[0].place === sent[0]?.card.place && wa.cards[0].pet.stage === 4 && wa.grades.length === 7 && wa.need === 5, "…it's in the album, with the pet as it looked");
+const away = Math.round((Date.parse(ws.today) - Date.parse(sun)) / 86400000); // days with nothing done: that Sunday to yesterday, open or closed
+const hello = wfx.filter((x) => x.t === "toast" && x.msg.startsWith("Welcome back!")).length;
+ws = await wget("/state");
+ok(away >= 2 ? hello === 1 && ws.player.welcome_left === 3 : hello === 0 && ws.player.welcome_left === 0, `days away bring the welcome-back bonus (${away} away, ${ws.player.welcome_left} quests)`);
+
+// the bonus comes once per time away: one more idle day closing doesn't refill it…
+const again1 = await wget("/export");
+Object.assign(again1.tables.player[0], { idle_days: 2, welcome_left: 0, last_processed: later(ws.closed, -1) });
+for (const k of ["garden", "day_closures"]) again1.tables[k] = again1.tables[k].filter((r) => r.date !== ws.closed);
+await wpost("/import", again1);
+const more = (await wpost("/process")).data.fx;
+ok(more.some((x) => x.t === "report") && !more.some((x) => x.msg?.startsWith("Welcome back!")) && (await wget("/state")).player.welcome_left === 0, "another idle day closing doesn't hand out a second bonus");
+// …and it's there on your return, while yesterday is still open
+await wput({ grace_hours: 40 });
+const openClosed = (await wget("/state")).closed;
+const again2 = await wget("/export");
+Object.assign(again2.tables.player[0], { idle_days: 1, welcome_left: 0, last_processed: openClosed });
+await wpost("/import", again2);
+const greets = [...(await wpost("/process")).data.fx, ...(await wpost("/process")).data.fx].filter((x) => x.msg?.startsWith("Welcome back!"));
+ok(openClosed < later(ws.today, -1) && greets.length === 1 && (await wget("/state")).player.welcome_left === 3, "back while yesterday is still open: the bonus is there straight away, once");
+await wput({ grace_hours: 16 });
+
+// the garden: saved grades for closed days, worked-out ones for before
+const wg = await wget("/garden");
+const tile = (d) => wg.days.find((x) => x[0] === d);
+ok(wg.year === Number(ws.today.slice(0, 4)) && wg.days.at(-1)[0] === ws.today, "the garden runs up to today");
+if (tile(sun)) ok(tile(sun)[1] === 0 && tile(sun)[2] === 0, "a day with nothing done is bare soil");
+const midweek = tile(later(mon, 2));
+if (midweek) ok(midweek[1] === 2 && midweek[2] === 1, `days from before v3 come from the history (${midweek})`);
+ok((await wget("/garden?year=1999")).year >= Number(later(mon, -30).slice(0, 4)) && (await wget("/garden?year=abc")).year === wg.year, "a year outside the garden shows the nearest one");
+
+// welcome-back quests pay half again, undoing one gives it back, and it runs out
+const we3 = await wget("/export");
+we3.tables.player[0].welcome_left = 1;
+await wpost("/import", we3);
+await wpost("/process");
+await wpost(`/quests/${daily}/complete`, {});
+ws = await wget("/state");
+const paid = ws.ledger.find((l) => l.source === "quest" && !l.voided);
+ok(paid.xp === 45 && paid.description.includes("welcome back") && ws.player.welcome_left === 0, `a welcome-back quest pays 50% more XP (${paid.xp})`);
+ok((await wget("/garden")).days.at(-1)[1] === 3, "today's tile blooms as soon as every daily is done");
+await wpost(`/ledger/${paid.id}/void`);
+ok((await wget("/state")).player.welcome_left === 1, "…undoing it gives the bonus back");
+await wpost(`/quests/${daily}/complete`, {});
+const wh2 = (await wpost("/data/quests", { type: "habit", title: "Second", emoji: "📚", ap: 1, xp: 30, area: "mind" })).data.data.id;
+const after = await wpost(`/quests/${wh2}/complete`, {});
+ok(after.data.fx.some((x) => x.t === "xp" && x.v === 30), "…and after the last one quests pay as usual");
+
+// life skills: 6 × 30 + 45 + 30 = 255 XP in Mind, also after the quest is gone
+const mind = async () => (await wget("/skills")).find((x) => x.area === "mind");
+let wm = await mind();
+ok(wm.xp === 255 && wm.level === 4 && wm.into === 75 && wm.needed === 100 && wm.quests === 8, `quests train their life area (Mind level ${wm.level}, ${wm.xp} XP)`);
+ok((await wget("/skills")).length === 9, "every life area is there from the start");
+const lvlUp = await wpost(`/quests/${wh2}/complete`, {});
+ok(lvlUp.data.fx.some((x) => x.t === "skill" && x.area === "mind" && x.level === 5), "a skill going up a level is announced");
+await owner.del(w3(`/data/quests/${wh2}`));
+wm = await mind();
+ok(wm.xp === 285, `a deleted quest still counts for its skill (${wm.xp} XP)`);
+const moved = (await wpost("/data/quests", { type: "habit", title: "Moved", emoji: "🎸", ap: 1, xp: 25, area: "fun" })).data.data.id;
+await wpost(`/quests/${moved}/complete`, {});
+await owner.put(w3(`/data/quests/${moved}`), { area: "home" });
+const skillXp = async (a) => (await wget("/skills")).find((x) => x.area === a).xp;
+const wasHome = await skillXp("home");
+await owner.del(w3(`/data/quests/${moved}`));
+ok(wasHome === 25 && (await skillXp("home")) === 25 && (await skillXp("fun")) === 0, "…and stays with the skill it was moved to");
+
+// round trips: a new backup, one from before v3, and New Game+
+const we4 = await wget("/export");
+ok((await wpost("/import", we4)).status === 200 && (await wget("/postcards")).cards.length === 1 && (await mind()).xp === 285, "a backup brings the album and the skills back");
+const v2x = structuredClone(we4);
+delete v2x.tables.garden;
+delete v2x.tables.postcards;
+for (const k of ["idle_days", "welcome_left"]) delete v2x.tables.player[0][k];
+for (const l of v2x.tables.quest_log) (delete l.area, delete l.welcome);
+ok((await wpost("/import", v2x)).status === 200 && (await wget("/state")).player.welcome_left === 0 && (await wget("/postcards")).cards.length === 0 && (await wget("/garden")).days.length > 7, "a backup from before v3 still imports");
+await wpost("/import", we4);
+await wput({ home: "kampung" });
+await wpost("/reset/season", { confirm: "NEW GAME", name: "S2" });
+ws = await wget("/state");
+ok(ws.player.level === 1 && ws.settings.home === "kampung" && ws.settings.hats.includes("supertree") && (await wput({ home: "supertree" })).status === 200 && (await wput({ wear: "wings" })).status === 200, "New Game+ keeps your homes and outfits");
+ok((await mind()).xp === 285 && (await wget("/postcards")).cards.length === 1, "…and your life skills and postcards");
+ok((await owner.get(w3("/garden"))).status === 200 && (await member.get(w3("/garden"))).status === 404 && (await client().get(w3("/skills"))).status === 401, "nobody else can see them");
+ok((await owner.del(`/characters/${V}`, { confirm: "World" })).status === 200, "the test character is cleaned up too");
+
 // ================= copy, limits, delete =================
 const c2 = await owner.post("/characters", { name: "Anson Test", copy_from: A });
 ok(c2.status === 200, "copy setup from another character");

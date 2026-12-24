@@ -31,6 +31,8 @@ const RETIRE_ITEM = [
  * reused by SQLite, so otherwise a new quest could take the id and inherit old completions.
  */
 export const RETIRE_QUEST = [
+  // (while the quest is still there: its completions stay with the life skill it's in now)
+  "UPDATE quest_log SET area = COALESCE((SELECT area FROM quests WHERE id = quest_id), area) WHERE quest_id = ?",
   "UPDATE quest_log SET quest_id = -quest_id WHERE quest_id = ?",
   "UPDATE promises SET quest_id = -quest_id WHERE quest_id = ?",
   "UPDATE ledger SET ref_id = -ref_id WHERE source = 'quest' AND ref_id = ?",
@@ -397,7 +399,7 @@ export async function deleteRow(ctx: Ctx, name: string, pk: string) {
   const why = e.protect?.(existing);
   if (why) throw bad(why);
   await ctx.db.batch([
+    ...(e.onDelete ?? []).map((sql) => stmt(ctx.db, sql, pk)), // first: some of them still read the row
     stmt(ctx.db, `DELETE FROM ${e.table} WHERE ${e.pk} = ?`, pk),
-    ...(e.onDelete ?? []).map((sql) => stmt(ctx.db, sql, pk)),
   ]);
 }

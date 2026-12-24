@@ -333,6 +333,13 @@ const zh: Record<string, string> = {
   "BMI uses your height in Settings → Profile ({h} m). Weight goals keep their current starting weight.":
     "BMI用的是「设置 → 个人资料」里的身高（{h} m）。体重目标保留现在的起始体重。",
   "Couldn't find a sheet in that workbook": "这个工作簿里找不到工作表",
+
+  // ---- v3: the Camp sky (src/components/LookPicker.tsx) ----
+  "Camp sky": "营地天空",
+  "Day or night at Camp matches the app's light or dark mode.": "营地的白天或夜晚跟着应用的浅色或深色模式。",
+  "Sunrise, day, sunset and night at Camp follow the real time where you are.": "营地的日出、白天、日落和夜晚跟着你所在地的真实时间。",
+  "Follows the clock": "跟着时钟",
+  "Matches light and dark": "跟着浅色和深色",
 };
 
 export default zh;

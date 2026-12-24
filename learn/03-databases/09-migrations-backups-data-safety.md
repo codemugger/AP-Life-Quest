@@ -30,11 +30,11 @@ So for a while, and again after any rollback, **old code runs against the new sc
 rollback docs warn: *"Resources connected to your Worker will not be changed during a rollback."*
 
 ```
-                    schema v7            schema v8 (+ column energy)
-code v2.11  ──────  works                works: it never mentions energy        ← additive: rollback safe
-code v2.12  ──────  (never runs here)    works
-                    schema v8' (column notes RENAMED to memo)
-code v2.11  ──────  BREAKS: SELECT notes … → "no such column"                   ← rename: rollback unsafe
+                    schema v8            schema v9 (+ column energy)
+code v3.0   ──────  works                works: it never mentions energy        ← additive: rollback safe
+code v3.1   ──────  (never runs here)    works
+                    schema v9' (column notes RENAMED to memo)
+code v3.0   ──────  BREAKS: SELECT notes … → "no such column"                   ← rename: rollback unsafe
 ```
 
 Rules that follow: add tables; add columns that are nullable or have a `DEFAULT`; never drop, rename or
@@ -68,7 +68,7 @@ stop using the old column. In a one-person app, step 4 is usually "never": an un
 
    ```ts
    /** Character database schema, applied in order. Only ever append. */
-   const SCHEMA = [schema1, schema2, schema3, schema4, schema5, schema6, schema7];
+   const SCHEMA = [schema1, schema2, schema3, schema4, schema5, schema6, schema7, schema8];
    …
    private migrate() {
      const sql = this.ctx.storage.sql;
@@ -120,7 +120,7 @@ stop using the old column. In a one-person app, step 4 is usually "never": an un
    each table into JSON with `json_group_array(json_object(...))`, in chunks (500 rows, 10 for notes, to stay
    under the 2 MB value limit), and writes everything plus a retention clean-up (`KEEP`: 8 weekly, 5 pre-reset,
    5 pre-restore) in one atomic batch. Each chunk records the **columns at save time**, and
-   `restoreSnapshot` only restores columns that still exist: a save point taken on schema v5 loads fine on v7.
+   `restoreSnapshot` only restores columns that still exist: a save point taken on schema v5 loads fine on v8.
    Loading one first makes a *"Before loading a save point"* save point, so a restore can itself be undone.
 
 7. **Backup files and validated imports.** "Download backup" (`exportJson`) writes the same JSON as a file.
@@ -156,10 +156,10 @@ Never run experimental migrations against `.wrangler/state` (your own local data
 counter only moves forward, and there are no down-migrations. Everything below uses the scratch database.
 
 1. Practice branch: `git switch main`, then `git switch -c learn/migration`.
-2. Create `worker/schema/0008_quest_energy.sql`:
+2. Create `worker/schema/0009_quest_energy.sql`:
    - a comment line saying what it's for (practice only: how draining a quest feels, 1–5, NULL = not rated);
    - one statement adding a nullable `INTEGER` column `energy` to `quests`.
-3. In `worker/character.ts`, import it next to the others (as `schema8`, with `?raw`) and **append** it to
+3. In `worker/character.ts`, import it next to the others (as `schema9`, with `?raw`) and **append** it to
    `SCHEMA`. Run `npm run typecheck`.
 4. Fresh scratch database (no dev server running): delete the folder `.wrangler/e2e-state`, then
    `npx wrangler d1 migrations apply ap-life-quest-db --local --persist-to .wrangler/e2e-state`.
@@ -191,38 +191,38 @@ counter only moves forward, and there are no down-migrations. Everything below u
    knows about `energy`. Start the server again with the **same** scratch database (step 5's command) and
    open the character. Run the check script again.
 
-**You're done when** step 6 prints `schema v8  energy column: True`, and after step 7 the app still works on
-`main` while the script still says `v8 … True`.
+**You're done when** step 6 prints `schema v9  energy column: True`, and after step 7 the app still works on
+`main` while the script still says `v9 … True`.
 
 <details><summary>Solution</summary>
 
-`worker/schema/0008_quest_energy.sql`:
+`worker/schema/0009_quest_energy.sql`:
 
 ```sql
--- Character schema v8 (practice only): how draining a quest feels, 1-5. NULL = not rated yet.
+-- Character schema v9 (practice only): how draining a quest feels, 1-5. NULL = not rated yet.
 ALTER TABLE quests ADD COLUMN energy INTEGER;
 ```
 
 In `worker/character.ts`:
 
 ```ts
-import schema7 from "./schema/0007_grace_clock.sql?raw";
-import schema8 from "./schema/0008_quest_energy.sql?raw";
+import schema8 from "./schema/0008_world.sql?raw";
+import schema9 from "./schema/0009_quest_energy.sql?raw";
 …
-const SCHEMA = [schema1, schema2, schema3, schema4, schema5, schema6, schema7, schema8];
+const SCHEMA = [schema1, schema2, schema3, schema4, schema5, schema6, schema7, schema8, schema9];
 ```
 
-What happened: the new character's Durable Object started at version 0 and ran all eight files in order
+What happened: the new character's Durable Object started at version 0 and ran all nine files in order
 (the `WHERE EXISTS` inserts in 0003 did nothing, because settings was still empty), then the template seeded
 it. Existing rows got `energy = NULL`; the app's `SELECT *` queries just carry an extra field that nobody
 reads.
 
-Step 7 is the point of the rule: `main`'s `SCHEMA` has 7 entries and the database says 8, so
+Step 7 is the point of the rule: `main`'s `SCHEMA` has 8 entries and the database says 9, so
 `while (v < SCHEMA.length)` runs nothing, and the old code works because it never names `energy`. Had the
 migration renamed or dropped a column the old code uses, the character would now fail to load.
 
 The hidden hazard: this scratch database is now "ahead" of `main`. If `main` later gets a *different*
-`0008_*.sql`, this database would skip it, because a single counter can't tell two different "version 8"s
+`0009_*.sql`, this database would skip it, because a single counter can't tell two different "version 9"s
 apart. D1's name-based tracking would notice; that's the trade-off of the simpler design, and why
 experiments never touch real data.
 

@@ -4,7 +4,7 @@ import { PALETTES, resolveTheme, seasonFor, swatches, THEMES, type ThemeId } fro
 import { t } from "../i18n";
 import { useDark } from "../look";
 import { useGame } from "../store";
-import { Field } from "./ui";
+import { Field, Seg } from "./ui";
 
 function Swatches({ colors }: { colors: string[] }) {
   return (
@@ -71,6 +71,16 @@ export function LookPicker() {
           </div>
         </Field>
       )}
+      <Field group label={t("Camp sky")} help={s.sky === "mode" ? t("Day or night at Camp matches the app's light or dark mode.") : t("Sunrise, day, sunset and night at Camp follow the real time where you are.")}>
+        <Seg<"clock" | "mode">
+          options={[
+            { id: "clock", label: t("Follows the clock") },
+            { id: "mode", label: t("Matches light and dark") },
+          ]}
+          value={s.sky ?? "clock"}
+          onChange={(sky) => set({ sky })}
+        />
+      </Field>
     </>
   );
 }

@@ -42,8 +42,21 @@ It runs as a website (laptop + iPhone home-screen app). It's **invite-only**: yo
 | **Pet** | Hatches from an egg and evolves at levels 3, 10, 20 and 35. Mood follows your HP and today's effort. |
 | **Streak** 🔥 | +1 for each day you finish ≥ 80% of your dailies. Each streak day adds +2% AP to every quest (max +50%). Milestones (3, 7, 14, 30, 60, 100) drop chests. |
 | **Critical hits** | 10% of quest completions pay **double AP** (fixed per quest per day, so undo/redo can't re-roll it). |
-| **Chests** 🎁 | Drop on level-ups, perfect days, streak milestones, gold/platinum achievements, sprint wins and goals. Open them for AP, XP, hats, scenes and free items. Level-up and goal rewards are paid once per season, so undo/redo can't farm them. |
+| **Chests** 🎁 | Drop on level-ups, perfect days, streak milestones, gold/platinum achievements, sprint wins and goals. Open them for AP, XP, hats, outfits, scenes and free items (never festive ones). Level-up and goal rewards are paid once per season, so undo/redo can't farm them. |
 | **Fainting** 😵 | If HP hits 0 your pet faints: you lose 10% of your AP (min 20), your streak resets, and quests pay half until you complete **3 quests** to revive. Undoing whatever knocked you out undoes the faint. |
+
+**🌱 Things that grow with you** (the numbers are per character):
+
+| | What it does |
+|---|---|
+| 🥾 **Trail** (Journey → Trail) | A map of what every level brings, up to level 60. Gold stones bring something new: a pet form, a home, an outfit, a scene, a Camp extra or a title. Camp shows the next three under the XP bar. |
+| 🏡 **Home** | The tent becomes an **attap hut** (Lv 7), a **kampung house** (Lv 18), a **Peranakan shophouse** (Lv 30) and a **Supertree house** (Lv 45). The newest moves in by itself; Wardrobe → Home brings back an older one. |
+| 🪁 **Camp extras** | Kite (Lv 28), fireflies at night (33), the Merlion across the bay (42), a golden signpost (50), a hot-air balloon (52), a bumboat (58) and an aurora sky (60). Tap one in Wardrobe → Home to put it away. |
+| ✨ **Evolution scene** | Reaching a new form (Lv 3, 10, 20, 35) plays a short scene. Tap to skip it; Wardrobe → *Watch the evolution again* replays it. |
+| 🌷 **Garden** (Journey → Garden) | One tile for every day you play: bare soil (nothing done), sprout (a start), leaves (half your dailies or more), flower (all of them), golden flower (all of them and every promise), pond (rest day). It only counts what got done, **never calories or weight**. Days from before v3 are worked out from your history. |
+| 🌱 **Life skills** (Journey → Skills) | Each of the 9 life areas (Body, Mind, Career, Family, Friends, Money, Home, Fun, Life) has its own level, from the XP its quests have paid since the first day. Level 1→2 takes 40 XP, then 20 more each time. A deleted quest still counts. |
+| 📮 **Postcards** (Journey → Postcards) | Do half or more of your dailies on **5 days** of a week (rest days count, but at least 3 must be real ones) and your pet spends Sunday somewhere in Singapore and sends a card when that Sunday closes. 18 places, by day, at sunset and at night: **54 cards**, new places first. |
+| 👋 **Welcome back** | After 2 or more days in a row with nothing done, your next 3 quests pay **+50% XP** (once per time away). The missed days still cost what they always cost, so staying away never pays. |
 
 **Quest types**
 
@@ -109,7 +122,7 @@ If you ignore it, it's auto-billed at full price.
 2. **During the day:** tap **+0.5 / +1 / +2** for focus or CSD hours, start the **fasting timer**, and tap habits as they happen.
 3. **Evening:** the 🌙 evening check lists what's still open. Enter the day's calories (one box), tick what you did, open chests.
 4. **Treat yourself** in the Shop, and use rewards from your Bag when you enjoy them.
-5. **Weekly:** check Body (weight trend, BMI, 30-day EMA) and Journey (goals, sprint boss, upcoming trips).
+5. **Weekly:** check Body (weight trend, BMI, 30-day EMA) and Journey (goals, sprint boss, upcoming trips, your garden). After a good week, a 📮 postcard arrives when Sunday closes.
 
 ---
 
@@ -136,17 +149,27 @@ If you ignore it, it's auto-billed at full price.
 | Animal | Neko (cat), Shiba, Kuma (bear), Pengu (penguin), Red panda, Mochi blob, Usagi (bunny), Dino. Each comes in its natural colour and evolves Pokémon-style from an egg through 4 hand-drawn forms (Lv 3 / 10 / 20 / 35), e.g. Pupshi → Shibako → Shiba → Okami. The **evolution line** shows forms you haven't reached as silhouettes | free, switch any time |
 | Eyes | Classic, Big & shiny, Sparkly | free |
 | Colour | 13 presets **or any colour** you pick | free |
-| Hats | Beanie (free), Headband (Lv 5), Party hat (Lv 10), Flower (Lv 15), Wizard (Lv 25), Crown (Lv 40), Bow & Coach cap (chest drops) | level up / chests |
+| Hats | Beanie (free), Headband (Lv 5), Party hat (Lv 10), Flower (Lv 15), Wizard (Lv 25), Crown (Lv 40), Bow & Coach cap (chest drops), three festive ones | level up / chests / festivals |
 | Face | Round glasses (free), Cool shades (chest) | free / chests |
+| Outfit | Red scarf (Lv 14), Hero's cape (22), Tiny backpack (38), Starry cape (48), Little wings (55), three festive ones. Any hat goes with any outfit | level up / chests / festivals |
+| Home | Tent, attap hut (Lv 7), kampung house (18), Peranakan shophouse (30), Supertree house (45), plus the Camp extras | level up |
 | Scene | Meadow & Beach (free), City Lights (Lv 8), Sakura Park (Lv 12), Moon Base (Lv 20) | level up / chests |
 
-Chests can drop locked items early.
+Chests can drop locked items early, but never festive ones.
 
-**🏕️ Camp scenes** are pixel-art backdrops that change with day and night (and take each look's sky and grass colours):
+**🎄 Festive hats and outfits** come out in season, and anyone can wear them while it lasts. Finish **20 quests in one week** of the festival (Monday to Sunday) and they're yours for good; otherwise they go back in the box until next year.
+
+| Festival | When | Hat and outfit |
+|---|---|---|
+| 🎄 Christmas | December | Santa hat, candy cane scarf |
+| 🧧 Lunar New Year | 10 days before CNY until Chap Goh Mei | lion dance hat, New Year jacket |
+| 🎆 National Day | 1–16 August | red & white cap, National Day tee |
+
+**🏕️ Camp scenes** are pixel-art backdrops (they take each look's sky and grass colours). The sky follows the real time in your timezone: sunrise from 6:25, day from 7:40, sunset from 18:15, night from 19:35. Settings → 🎨 Look & sound → *Camp sky* can match light and dark mode instead.
 
 | Scene | What's there |
 |---|---|
-| Meadow | your campsite (tent, campfire and log seat, a signpost with your pet's name, an otter in the pond) with Marina Bay Sands, the Flyer, Supertrees and HDB flats behind; lit windows, glowing Supertrees and fireflies at night |
+| Meadow | your campsite (your home, a campfire and log seat, a signpost with your pet's name, an otter in the pond) with Marina Bay Sands, the Flyer, Supertrees and HDB flats behind; lit windows and glowing Supertrees at night |
 | Beach | Sentosa: the cable car, ships on the horizon, palms, a sandcastle, a crab |
 | City Lights | Marina Bay at night: the skyline, Marina Bay Sands' light show, the Esplanade, the Merlion |
 | Sakura Park | Gardens by the Bay: the Flower Dome, Supertrees and the skyway, cherry blossoms (the Supertrees glow at night) |
@@ -198,6 +221,8 @@ The 4D and TOTO picks are purely random (your browser's secure random numbers), 
 The first picture is the icon or cover; tap ⭐ on another to make it the cover. Events become a photo **timeline of memories**, and goals get a **vision board**. Your characters can store 500 MB of pictures and voice memos each (invited members: 50 MB), and **Settings → Pictures & voice memos** shows usage and can remove unused ones.
 
 **📝 Notes** support `**bold**`, `*italic*`, `- lists` and links.
+
+**🐧 Pengu's stall** at the top of the Shop greets you, dresses up for the season and points out something you can afford (never a calorie waiver or alcohol). Tap Pengu for another line; buying something makes it cheer.
 
 **🔗 Links** (workout videos, maps, booking pages…) show as a button on the quest, event or goal card.
 
@@ -348,6 +373,8 @@ Both are in **Settings → Danger zone** (per character). Both need you to type 
 | AP, XP, level, HP, streak, inventory, achievements | reset | reset |
 | Quests, trackers, shop, vouchers, rules | **kept** | back to the template |
 | Tracker history | **kept** | wiped |
+| Homes, hats, outfits, scenes and Camp extras you've reached | **kept** | gone |
+| Garden, life skills, postcards | **kept** | wiped |
 | Notebook (notes, journal, labels) | **kept** | **kept**, unless you tick *Also delete my notebook* |
 | Old season | archived in the 🏛️ Hall of Fame | gone (except in the save point) |
 
@@ -383,7 +410,9 @@ To start over completely, create a new character (or delete one under **Characte
 
 - Game engine: `worker/game.ts`. Game routes: `worker/game/api.ts`. Accounts and admin: `worker/index.ts`.
 - Make a new column editable: add it in a migration, then to the whitelist in `worker/crud.ts` and the field list in `src/components/Editor.tsx`.
-- New pet hats or faces: `shared/petgrid.ts` (pixel grids) and `shared/levels.ts` (unlock rules).
+- New pet hats, faces or outfits: `shared/petgrid.ts` (pixel grids) and `COSMETICS` in `shared/levels.ts` (unlock: a level, `"chest"` or a festival). `tests/pets.test.ts` checks that each fits every pet.
+- A new home or Camp extra: `shared/homes.ts` (level and name) and its drawing in `src/components/HomeArt.tsx` or `CampExtras.tsx`. The trail, the wardrobe and New Game+ pick it up by themselves.
+- A new festival: `shared/festive.ts` (dates), then its hat and outfit in `COSMETICS`. Postcard places: `shared/postcards.ts` plus a drawing in `src/components/PostcardArt.tsx`.
 - New templates: `worker/seed.ts` (add the Chinese for new starter text to `src/i18n/zh/starter.ts`).
 - New screen text: write `t("English")` (or `tx`/`tp`) and add the Chinese to the group's file in `src/i18n/zh/`; `npm test` fails until every text has its translation. Rules and the Singapore glossary: `src/i18n/README.md`.
 - A new song: put the MP3 in `Soundtrack/`, add a line to `TRACKS` in `shared/music.ts`, deploy. Which song plays where is `musicFor` in the same file. A replaced file needs a new id, because devices keep the copy they already have. Deploy from the PC that has the `Soundtrack/` folder: a build without it has no music (the build says so).
@@ -470,7 +499,7 @@ npm run dev                       # http://localhost:5173 (UI + API + character 
 | Command | What it does |
 |---|---|
 | `npm run check` | Type-check (UI + Worker) and unit tests |
-| `npm run test:api` | 261 end-to-end API checks (needs a **fresh** local server; see the top of `tests/api-regression.mjs`). Set `APLQ_STATE=.wrangler/e2e-state` for both the server and the tests to use a scratch database and keep your own local data |
+| `npm run test:api` | 297 end-to-end API checks (needs a **fresh** local server; see the top of `tests/api-regression.mjs`). Set `APLQ_STATE=.wrangler/e2e-state` for both the server and the tests to use a scratch database and keep your own local data |
 | `npm run build` / `npm run deploy` | Production build / check → build → migrate → deploy |
 | `npm run versions` / `npm run rollback` | Deployments |
 | `npm run backup` | SQL dump of the account database |
@@ -495,12 +524,13 @@ Local data lives in `.wrangler/state` (git-ignored). Delete it and re-run `npm r
 │   ├── character.ts       the per-character Durable Object (own SQLite, self-migrating)
 │   ├── schema/            character database migrations (0002 = pictures & links, 0003 = notebook,
 │   │                      0004–0005 = to-do priorities & repeats, 0006 = Quick log, promises, reminders,
-│   │                      0007 = grace hours as a clock time)
+│   │                      0007 = grace hours as a clock time, 0008 = garden, postcards, skills, welcome back)
 │   ├── do-db.ts           D1-style adapter over Durable Object SQL
 │   ├── game/api.ts        the game API for one character (+ pictures)
 │   ├── game.ts            engine: rewards, crits, quests, trackers, closing days, fainting
 │   ├── economy.ts         shop, vouchers, bag, calorie court, chests
 │   ├── progress.ts        goals, milestones, sprints
+│   ├── world.ts           the year garden, life skills and postcards
 │   ├── achievements.ts    stats + achievement rules
 │   ├── state.ts           the full game state for the UI
 │   ├── crud.ts            whitelisted create/update/delete for everything editable
@@ -514,7 +544,9 @@ Local data lives in `.wrangler/state` (git-ignored). Delete it and re-run `npm r
 │                          notedoc (what a rich note may contain + previews/word counts)
 │                          priority (to-do matrix), schedule (repeats), highway (starter sites, URL rules),
 │                          themes (seasonal looks + palettes for light/dark, Auto calendar, contrast maths),
-│                          fonts (the app fonts and title choice), music (the songs, and which plays where)
+│                          fonts (the app fonts and title choice), music (the songs, and which plays where),
+│                          homes (homes + Camp extras), trail (what each level brings), festive, garden, skills,
+│                          postcards, sky (time of day at Camp), welcome (the welcome-back bonus)
 ├── src/                   React UI (pages/, components/, account flow, pictures, effects)
 │   ├── pages/Guide.tsx    the in-game guide (? buttons link to its chapters)
 │   ├── components/Highway.tsx  🛣️ launcher, Camp strip, site editor
@@ -530,7 +562,11 @@ Local data lives in `.wrangler/state` (git-ignored). Delete it and re-run `npm r
 │   ├── look.ts            applies the seasonal look (colour tokens, wallpaper, light/dark incl. schedule, app font, status bar); LookPicker.tsx, FontPicker.tsx = Settings
 │   ├── fonts.css + fonts/ the choosable fonts (@font-face, sized to match Classic) and their OFL licences
 │   ├── components/SeasonDeco.tsx + seasons.css  festive touches on the Camp stage
-│   ├── components/SceneArt.tsx + scenes.css  the 5 Camp backdrops (pixel-art SVG, day/night) and the pet's idle moments
+│   ├── components/SceneArt.tsx + scenes.css  the 5 Camp backdrops (pixel-art SVG, four times of day) and the pet's idle moments
+│   ├── components/HomeArt.tsx, CampExtras.tsx  the homes and the extras in those backdrops; px.tsx = shared pixel shapes
+│   ├── components/Trail.tsx, Garden.tsx, Skills.tsx, Postcards.tsx + PostcardCard.tsx + PostcardArt.tsx  Journey's newer tabs
+│   ├── components/Evolution.tsx, RewardPic.tsx, Shopkeeper.tsx + world.css  the evolution scene, reward pictures, Pengu's stall
+│   ├── camp.ts            the time of day, home and extras to draw at Camp
 │   ├── pages/Notes.tsx    binder tabs, board, journal, labels/notebook managers
 │   └── components/notes/  editor (TipTap, loaded on demand), sketch pad, voice recorder
 ├── public/                icons, manifest, security headers, sw.js (keeps the app on the device, shows notifications)

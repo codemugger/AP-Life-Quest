@@ -1,8 +1,14 @@
 // The "juice": floating numbers, toasts, celebrations, confetti, sounds and pet reactions.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Fx, GameState } from "../shared/types";
-import { COSMETICS, evolvesAt, formName } from "../shared/levels";
+import type { Fx, GameState, Postcard } from "../shared/types";
+import { COSMETICS, evolvesAt } from "../shared/levels";
 import { prettyDate } from "../shared/dates";
+import { FESTIVALS } from "../shared/festive";
+import { areaOf } from "../shared/skills";
+import { TRAIL } from "../shared/trail";
+import { Evolution, type EvolutionShow } from "./components/Evolution";
+import { PostcardCard } from "./components/PostcardCard";
+import { RewardPic } from "./components/RewardPic";
 import { joinList, st, t, tp, trServer, tx } from "./i18n";
 import { sfx } from "./sound";
 import { Chest, lookOf, Pet, rarityName, type PetLook } from "./sprites";
@@ -11,6 +17,8 @@ interface FxApi {
   play: (list: Fx[], state?: GameState) => void;
   toast: (msg: string, emoji?: string) => void;
   error: (msg: string) => void;
+  /** plays the evolution scene (again) */
+  evolve: (show: EvolutionShow) => void;
 }
 
 const FxCtx = createContext<FxApi | null>(null);
@@ -23,7 +31,9 @@ const petAnim = (kind: "jump" | "hurt") => petBus.dispatchEvent(new CustomEvent(
 type Float = { id: number; text: string; cls: string; x: number; y: number };
 type Toast = { id: number; msg: string; emoji: string; tone: string };
 type Modal =
-  | { kind: "levelup"; level: number; title: string; stage: number; look: PetLook }
+  | { kind: "levelup"; level: number; title: string; stage: number; look: PetLook; pet: string }
+  | ({ kind: "evolve" } & EvolutionShow)
+  | { kind: "postcard"; card: Postcard; pet: string; now: PetLook & { stage: number } }
   | { kind: "loot"; fx: Extract<Fx, { t: "loot" }> }
   | { kind: "fainted"; ap: number; pet: string; need: number }
   | { kind: "revived"; pet: string; stage: number; look: PetLook }
@@ -121,6 +131,9 @@ export function FxProvider({ children }: { children: ReactNode }) {
       const s = gs?.settings;
       const reports: Extract<Fx, { t: "report" }>[] = [];
       const add: Modal[] = [];
+      const look = s ? lookOf(s) : {};
+      const pet = s?.pet_name ?? t("Your pet");
+      const levels = list.flatMap((f) => (f.t === "levelup" ? [f.level] : []));
       for (const f of list) {
         switch (f.t) {
           case "ap":
@@ -144,8 +157,25 @@ export function FxProvider({ children }: { children: ReactNode }) {
               shake();
             }
             break;
-          case "levelup":
-            add.push({ kind: "levelup", level: f.level, title: f.title, stage: gs?.player.stage ?? 1, look: s ? lookOf(s) : {} });
+          case "levelup": {
+            // the window still shows the old form: the new one steps out in its own scene, right after
+            const to = evolvesAt(f.level);
+            add.push({ kind: "levelup", level: f.level, title: f.title, stage: to === null ? (gs?.player.stage ?? 1) : to - 1, look, pet });
+            if (to !== null) add.push({ kind: "evolve", from: to - 1, to, look, pet });
+            break;
+          }
+          case "kept": {
+            const fest = FESTIVALS.find((x) => x.id === f.festival);
+            addToast(t("Yours to keep: {items}! Wear them any time of the year.", { items: joinList(f.items.map((id) => lookName(id) ?? id)) }), fest?.emoji ?? "🎀", "gold");
+            break;
+          }
+          case "skill": {
+            const a = areaOf(f.area);
+            addToast(t("Life skill up: {skill} is now level {n}!", { skill: t(a.skill), n: f.level }), a.emoji, "gold");
+            break;
+          }
+          case "postcard":
+            add.push({ kind: "postcard", card: f.card, pet, now: { ...look, stage: gs?.player.stage ?? 1 } });
             break;
           case "achievement":
             sfx.achievement();
@@ -155,19 +185,24 @@ export function FxProvider({ children }: { children: ReactNode }) {
               "gold",
             );
             break;
-          case "chest":
-            addToast(t("You found a {chest}! ({source})", { chest: chestName(f.rarity), source: trServer(f.source) }), "🎁", "gold");
+          case "chest": {
+            if (levels.some((l) => f.source === `Level ${l}`)) break; // (the level-up window says so)
+            const found = { chest: chestName(f.rarity), source: trServer(f.source) };
+            addToast(f.rarity === "epic" ? t("You found an {chest}! ({source})", found) : t("You found a {chest}! ({source})", found), "🎁", "gold");
             break;
+          }
           case "loot":
             add.push({ kind: "loot", fx: f });
             break;
           case "fainted":
-            add.push({ kind: "fainted", ap: f.ap_lost, pet: s?.pet_name ?? t("Your pet"), need: s?.revive_quests ?? 3 });
+            add.push({ kind: "fainted", ap: f.ap_lost, pet, need: s?.revive_quests ?? 3 });
             break;
           case "revived":
-            add.push({ kind: "revived", pet: s?.pet_name ?? t("Your pet"), stage: gs?.player.stage ?? 1, look: s ? lookOf(s) : {} });
+            add.push({ kind: "revived", pet, stage: gs?.player.stage ?? 1, look });
             break;
           case "hat":
+            // (a level's own reward is already in the level-up window)
+            if (levels.includes(COSMETICS.find((c) => c.id === f.hat)?.unlock as number)) break;
             addToast(t("New look unlocked: {name}! Try it in the Camp wardrobe.", { name: lookName(f.hat) ?? f.hat }), "🎀", "gold");
             break;
           case "boss":
@@ -208,6 +243,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
       sfx.chest();
       if (top.fx.rarity === "epic" || top.fx.rarity === "legendary") boom(50);
     } else if (top.kind === "fainted") sfx.faint();
+    else if (top.kind === "postcard") sfx.mail();
     else if (top.kind === "revived") {
       sfx.levelUp();
       boom(30);
@@ -222,6 +258,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
         sfx.error();
         addToast(m, "⚠️", "error");
       },
+      evolve: (show) => setModals((m) => [...m, { kind: "evolve", ...show }]),
     }),
     [play, addToast],
   );
@@ -236,7 +273,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
           {f.text}
         </div>
       ))}
-      <div className="toasts" aria-live="polite">
+      <div className={`toasts ${top ? "up" : ""}`} aria-live="polite">
         {toasts.map((ts) => (
           <div key={ts.id} className={`panel toast ${ts.tone === "gold" ? "tinted" : ""}`} style={ts.tone === "error" ? { background: "#ffe1e1", color: "#3b0d0d" } : undefined}>
             <span className="t-emoji">{ts.emoji}</span>
@@ -247,7 +284,8 @@ export function FxProvider({ children }: { children: ReactNode }) {
       {confetti.map((p) => (
         <i key={p.id} className="confetti" style={{ left: `${p.left}vw`, background: p.color, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s` }} />
       ))}
-      {top && (
+      {top?.kind === "evolve" && <Evolution key={top.to} {...top} onClose={close} />}
+      {top && top.kind !== "evolve" && (
         <div className="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
           <div className="panel modal">
             <ModalBody m={top} close={close} />
@@ -258,7 +296,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function ModalBody({ m, close }: { m: Modal; close: () => void }) {
+function ModalBody({ m, close }: { m: Exclude<Modal, { kind: "evolve" }>; close: () => void }) {
   const ok = (label = t("Yay!")) => (
     <div className="modal-actions" style={{ justifyContent: "center" }}>
       <button className="btn primary" onClick={close} autoFocus>
@@ -268,8 +306,8 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
   );
   switch (m.kind) {
     case "levelup": {
-      const stage = evolvesAt(m.level);
-      const form = stage === null ? "" : formName(m.look.species ?? "cat", stage);
+      const evolves = evolvesAt(m.level) !== null;
+      const rewards = TRAIL.find((x) => x.level === m.level)?.rewards.filter((r) => r.kind !== "evolve" && r.kind !== "title") ?? [];
       return (
         <div className="celebrate">
           <div className="px-font tiny muted">{t("LEVEL UP!")}</div>
@@ -277,12 +315,45 @@ function ModalBody({ m, close }: { m: Modal; close: () => void }) {
             <Pet stage={m.stage} mood="happy" {...m.look} scale={6} className="pet-sprite" />
           </div>
           <h3>{t("Level {n}", { n: m.level })}</h3>
-          <p>{tx("You are now a {title}! HP fully restored and a chest dropped. 🎁", { title: <b>{t(m.title)}</b> })}</p>
-          {stage !== null && <p>{tx("✨ Your pet evolved into {form}!", { form: <b>{t(form)}</b> })}</p>}
-          {ok(t("Let's go!"))}
+          <p>{tx("You are now: {title}. HP fully restored and a chest dropped. 🎁", { title: <b>{t(m.title)}</b> })}</p>
+          {rewards.length > 0 && (
+            <div className="new-things">
+              {rewards.map((r) => (
+                <div key={r.id} className="panel tight">
+                  <RewardPic r={r} look={m.look} stage={m.stage} />
+                  <span className="tiny muted">{r.kind === "home" ? t("New home") : r.kind === "extra" ? t("New at Camp") : r.kind === "scene" ? t("New scene") : t("New in the wardrobe")}</span>
+                  <b className="small">{t(r.name)}</b>
+                </div>
+              ))}
+            </div>
+          )}
+          {evolves && <p className="ev-hint">{t("✨ Something is happening to {pet}…", { pet: m.pet })}</p>}
+          {ok(evolves ? t("Look!") : t("Let's go!"))}
         </div>
       );
     }
+    case "postcard":
+      return (
+        <div className="celebrate">
+          <h3>{t("📮 A postcard from {pet}!", { pet: m.pet })}</h3>
+          <p className="small ink2">{t("You had a good week, so {pet} spent Sunday out.", { pet: m.pet })}</p>
+          <PostcardCard card={m.card} now={m.now} name={m.pet} />
+          <div className="modal-actions" style={{ justifyContent: "center" }}>
+            <button
+              className="btn"
+              onClick={() => {
+                location.hash = "#/journey/postcards";
+                close();
+              }}
+            >
+              {t("See the album")}
+            </button>
+            <button className="btn primary" onClick={close} autoFocus>
+              {t("Lovely!")}
+            </button>
+          </div>
+        </div>
+      );
     case "loot": {
       const f = m.fx;
       return (

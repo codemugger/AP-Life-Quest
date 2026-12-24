@@ -2,9 +2,16 @@
 // Pages link here with a small "?" (HelpLink) that opens the matching chapter.
 // The Chinese chapters are in GuideZh.tsx (same ids and emoji): change both together.
 import { useEffect } from "react";
+import { festiveItems } from "../../shared/levels";
+import { FESTIVALS, KEEP_QUESTS } from "../../shared/festive";
+import { POSTCARD_DAYS } from "../../shared/garden";
+import { EXTRAS, HOMES } from "../../shared/homes";
 import { getLang } from "../../shared/i18n";
+import { LIGHTS, PLACES } from "../../shared/postcards";
 import { PRIORITIES, PRIORITY_ORDER, drainHp } from "../../shared/priority";
 import { DIFFICULTY } from "../../shared/rules";
+import { TRAIL_END } from "../../shared/trail";
+import { WELCOME_AFTER, WELCOME_BONUS, WELCOME_QUESTS } from "../../shared/welcome";
 import { t } from "../i18n";
 import { useGame } from "../store";
 import { Panel } from "../components/ui";
@@ -40,8 +47,8 @@ const CHAPTERS: Chapter[] = [
           <b>AP 🪙</b> is money: earned from quests, chests, trophies, goals and sprints; spent in the Shop.
         </li>
         <li>
-          <b>XP ⭐</b> is never spent. Level 1→2 needs 100 XP, then 50 more for each level. Every level-up drops a chest, fully heals you, and some unlock hats
-          and scenes.
+          <b>XP ⭐</b> is never spent. Level 1→2 needs 100 XP, then 50 more for each level. Every level-up drops a chest, fully heals you, and many bring
+          something new: a pet form, a home, an outfit, a scene (see <a href="#/guide/grow">Trail, garden, skills and postcards</a>).
         </li>
         <li>
           <b>HP ❤️</b> (max {s.max_hp}) is your discipline health. Missed dailies, bad habits and late to-dos hurt; each finished quest heals {s.complete_heal}; a
@@ -260,6 +267,7 @@ const CHAPTERS: Chapter[] = [
     title: "Shop, vouchers, bag and court",
     body: () => (
       <ul>
+        <li>🐧 Pengu minds the stall and points out something you can afford. Tap it to hear more.</li>
         <li>Buy rewards with AP. Some carry a tax multiplier; items you buy go to your Bag until you use them.</li>
         <li>Vouchers take a % off. Some have automatic checks (e.g. AP earned this month, CSD this week, your birthday); others are on your honour.</li>
         <li>
@@ -287,6 +295,52 @@ const CHAPTERS: Chapter[] = [
           <b>Events</b> are things to look forward to, and become a photo timeline once they've passed.
         </li>
         <li>Link notes (meeting minutes, plans) to any of them from the note's 🔗 menu.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "grow",
+    emoji: "🥾",
+    title: "Trail, garden, skills and postcards",
+    body: () => (
+      <ul>
+        <li>
+          <b>🥾 Trail</b> (Journey → Trail) is a map of what each level brings, up to level {TRAIL_END}. Gold stones bring something new. Camp shows the next
+          three; tap them to open the map.
+        </li>
+        <li>
+          <b>🏡 Your home</b> grows with you:{" "}
+          {HOMES.slice(1)
+            .map((h) => `${h.name} at level ${h.level}`)
+            .join(", ")}
+          . The newest one moves in by itself; pick an older one in 🎀 Wardrobe → Home. From level {EXTRAS[0].level}, extras join your Camp too (a kite,
+          fireflies, a hot-air balloon…). Tap one in the same place to put it away.
+        </li>
+        <li>
+          <b>🎽 Outfits</b> (Wardrobe → Outfits) go with any hat. <b>Festive ones</b> come out in season:{" "}
+          {FESTIVALS.map((f) => `${f.emoji} ${f.name} (${festiveItems(f.id).map((c) => c.name).join(", ")})`).join(", ")}. That's all of December, 10 days before CNY until Chap
+          Goh Mei, and 1–16 August. Finish {KEEP_QUESTS} quests in
+          one week of the festival (Monday to Sunday) and they're yours for good.
+        </li>
+        <li>
+          <b>✨ Evolution</b>: when your pet reaches a new form you get to watch. Tap to skip it, or see it again from the Wardrobe.
+        </li>
+        <li>
+          <b>🌷 Garden</b> plants one tile for every day you play: a sprout for a start, leaves for half your dailies, a flower for all of them, a golden flower
+          for all of them plus every promise, and a pond on a rest day. It only counts what you got done, never calories or weight.
+        </li>
+        <li>
+          <b>🌱 Skills</b>: each area of life has its own level, from the XP its quests pay. Change a quest's area with ✎. New Game+ doesn't touch them.
+        </li>
+        <li>
+          <b>📮 Postcards</b>: do half or more of your dailies on {POSTCARD_DAYS} days of a week (rest days count, but at least three must be real ones) and your
+          pet spends Sunday somewhere in Singapore and sends a card. There are {PLACES.length * LIGHTS.length} to collect: {PLACES.length} places by day, at
+          sunset and at night.
+        </li>
+        <li>
+          <b>👋 Welcome back</b>: after {WELCOME_AFTER} or more days with nothing done, your next {WELCOME_QUESTS} quests pay +{pct(WELCOME_BONUS)} XP. The missed
+          days still cost what they always do.
+        </li>
       </ul>
     ),
   },
@@ -346,8 +400,8 @@ const CHAPTERS: Chapter[] = [
           (e.g. dark from 20:00, light from 07:00). Each look also gives the page its own faint wallpaper.
         </li>
         <li>
-          <b>Camp scenes</b> (🎀 Wardrobe → Scene): Meadow is your campsite with the Singapore skyline behind it, Beach is Sentosa, City Lights is Marina Bay at
-          night, Sakura Park is Gardens by the Bay and Moon Base is up in space. Each changes with day and night. Your pet potters about now and then, naps by
+          <b>Camp scenes</b> (🎀 Wardrobe → Scene): Meadow is your campsite and home with the Singapore skyline behind it, Beach is Sentosa, City Lights is Marina Bay at
+          night, Sakura Park is Gardens by the Bay and Moon Base is up in space. The sky follows the real time where you are: sunrise, day, sunset and night. (Settings → 🎨 Look & sound → <b>Camp sky</b> can match light and dark mode instead.) Your pet potters about now and then, naps by
           the campfire late at night, and hops with a 💗 when you tap it.
         </li>
         <li>Turning down motion on your phone stills the decorations and the wandering.</li>

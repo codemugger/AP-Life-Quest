@@ -9,6 +9,7 @@ import { Coin } from "../sprites";
 import { Editor } from "../components/Editor";
 import { IconOrEmoji } from "../components/Media";
 import { Rich } from "../components/Rich";
+import { Shopkeeper } from "../components/Shopkeeper";
 import { Empty, Field, HelpLink, Modal, Panel, Tabs } from "../components/ui";
 import { fmt, fmtAP, inventoryOf, relDay } from "../util";
 
@@ -19,6 +20,7 @@ export default function Shop({ sub }: { sub?: string }) {
   const { state } = useGame();
   const [tab, setTab] = useState<Tab>((["shop", "bag", "vouchers", "court", "history"].includes(sub ?? "") ? sub : "shop") as Tab);
   const [buy, setBuy] = useState<ShopItem | null>(null);
+  const [sold, setSold] = useState<{ name: string } | null>(null);
   const [edit, setEdit] = useState<{ entity: string; row: Record<string, unknown> } | null>(null);
   const bagCount = state.shop.filter((i) => inventoryOf(state, i.id) > 0).length;
 
@@ -34,6 +36,7 @@ export default function Shop({ sub }: { sub?: string }) {
         value={tab}
         onChange={(id) => {
           setTab(id);
+          setSold(null); // (coming back to the stall later isn't another sale)
           history.replaceState(null, "", `#/shop/${id}`);
         }}
         tabs={[
@@ -44,12 +47,13 @@ export default function Shop({ sub }: { sub?: string }) {
           { id: "history", label: t("History") },
         ]}
       />
+      {tab === "shop" && <Shopkeeper onBuy={setBuy} sold={sold} />}
       {tab === "shop" && <ShopTab onBuy={setBuy} onEdit={(row) => setEdit({ entity: "shop_items", row })} />}
       {tab === "bag" && <BagTab />}
       {tab === "vouchers" && <VoucherTab onEdit={(row) => setEdit({ entity: "vouchers", row })} />}
       {tab === "court" && <CourtTab />}
       {tab === "history" && <HistoryTab />}
-      {buy && <BuyModal item={buy} onClose={() => setBuy(null)} />}
+      {buy && <BuyModal item={buy} onClose={() => setBuy(null)} onBought={() => setSold({ name: buy.name })} />}
       {edit && <Editor entity={edit.entity} row={edit.row} onClose={() => setEdit(null)} />}
     </>
   );

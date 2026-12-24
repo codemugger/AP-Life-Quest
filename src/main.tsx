@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource/press-start-2p/400.css";
 import "./styles.css";
 import "./fonts.css";
+import "./world.css";
 import App from "./App";
 import { Boundary } from "./components/Boundary";
 import { deviceLang, LangRoot, loadLang } from "./i18n";

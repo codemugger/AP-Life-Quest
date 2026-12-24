@@ -21,9 +21,9 @@ tests are what make its output trustworthy. AP Life Quest was built mostly by an
 ```
                     ▲ slower, more realistic, fewer
    visual sweep     │  real browser, screenshots, a human looks           (ui-sweep.cjs)
-   end-to-end API   │  real server + database over HTTP, 261 checks        (tests/api-regression.mjs)
+   end-to-end API   │  real server + database over HTTP, 297 checks        (tests/api-regression.mjs)
    contract tests   │  scan the source for rules ("every text is translated")  (tests/i18n.test.ts)
-   unit tests       │  pure functions, milliseconds, 115 tests             (tests/*.test.ts, vitest)
+   unit tests       │  pure functions, milliseconds, 134 tests             (tests/*.test.ts, vitest)
    type checking    │  whole program, no running at all                    (tsc, two configs)
                     ▼ faster, cheaper, more of them
 ```
@@ -66,7 +66,7 @@ default, but a test can pass a fake `rnd` that returns chosen numbers. Same tric
    `tests/` is in neither list: vitest strips types without checking them.
 
 2. **Unit tests.** [vitest.config.ts](../../vitest.config.ts) runs `tests/**/*.test.ts` in plain Node
-   ("no Cloudflare plugin needed"). `npx vitest run` runs 12 files, 115 tests, in a few seconds. Most target
+   ("no Cloudflare plugin needed"). `npx vitest run` runs 13 files, 134 tests, in a few seconds. Most target
    `shared/`, because pure functions are the cheapest thing to test well:
    [tests/shared.test.ts](../../tests/shared.test.ts) pins the XP curve, the game-day rule ("treats the hours
    before day_start_hour as yesterday"), pricing, voucher rules and repeats.

@@ -41,8 +41,6 @@ const zh: Record<string, string> = {
   Nothing: "不戴",
   "Any colour:": "自选颜色：",
   "Use this colour": "用这个颜色",
-  "Animals, eyes and colours are free, and you can switch any time: your pet takes the new animal's form for your level. It evolves at levels {levels}. Hats, faces and scenes unlock as you level up, and some only drop from chests.":
-    "动物、眼睛和颜色都免费，随时可以换：宠物会变成新动物在你当前等级的形态。宠物在{levels}级时进化。帽子、面部配饰和场景会随着升级解锁，有些只能从宝箱里开到。",
 
   // ---- pet sprites and chests (src/sprites.tsx) ----
   "Not discovered yet": "还没发现",
@@ -273,6 +271,33 @@ const zh: Record<string, string> = {
   Position: "位置",
   "◀ Earlier": "◀ 往前",
   "Later ▶": "往后 ▶",
+
+  // ---- v3: outfits, homes and festive items in the wardrobe (src/components/Hud.tsx) ----
+  "only {when}": "只限{when}",
+  Outfits: "服装",
+  "No outfit": "不穿",
+  "✨ Watch the evolution again": "✨ 再看一次进化",
+  "{emoji} {festival}: these are yours to keep. Wear them any time of the year!": "{emoji} {festival}：这些已经永远属于你，全年都可以穿戴！",
+  "{emoji} {festival}: finish {need} quests this week to keep the {items}. {done} of {need} so far, until {date}.":
+    "{emoji} {festival}：这个星期完成{need}个任务，就能永久拥有{items}。目前 {done}/{need}，截止{date}。",
+  "Your newest home moves in by itself. Pick an older one to stay there instead.": "最新的家会自动换上。想住旧的家，就选它。",
+  "Camp extras": "营地装饰",
+  "Tap an extra to hide it or bring it back. The boat, the Merlion and the signpost live in Meadow Camp; the rest also visit the beach and the park.":
+    "点一下装饰可以收起或放回。驳船、鱼尾狮和路牌只在草地营地；其他的也会去海滩和公园。",
+  "Animals, eyes and colours are free, and you can switch any time: your pet takes the new animal's form for your level. It evolves at levels {levels}. Hats, faces, outfits, homes and scenes unlock as you level up. Some only drop from chests, and festive ones only come out in season.":
+    "动物、眼睛和颜色都免费，随时可以换：宠物会变成新动物在你当前等级的形态。宠物在{levels}级时进化。帽子、面部配饰、服装、家和场景会随着升级解锁。有些只能从宝箱里开到，节日限定的只在当季出现。",
+
+  // ---- v3: the welcome-back bonus and the evolution scene (src/pages/Camp.tsx, src/util.ts, src/components/Evolution.tsx) ----
+  "👋 Welcome back! Your next quest pays 50% more XP.": "👋 欢迎回来！你的下一个任务XP多50%。",
+  "👋 Welcome back! Your next {n} quests pay 50% more XP.": "👋 欢迎回来！你接下来的{n}个任务XP多50%。",
+  "You're back! Your next quest pays extra XP 👋": "你回来啦！下一个任务有额外XP 👋",
+  "You're back! Your next {n} quests pay extra XP 👋": "你回来啦！接下来{n}个任务都有额外XP 👋",
+  Evolution: "进化",
+  "{pet} hatched into {form}!": "{pet}孵化成{form}了！",
+  "{pet} evolved into {form}!": "{pet}进化成{form}了！",
+  "Hello, you!": "你好呀！",
+  "The egg is moving…": "蛋在动……",
+  "What? {pet} is glowing…": "咦？{pet}在发光……",
 };
 
 export default zh;

@@ -12,8 +12,12 @@ export interface Settings {
   pet_eyes: string;
   hat: string | null;
   face: string | null;
+  wear: string | null; // outfit: scarf, cape, backpack, wings, festive ones
   scene: string;
-  hats: string[]; // cosmetics unlocked early (chests); free and level ones are implicit
+  home: string; // the home in Camp (shared/homes.ts); "" = always the newest one you've reached
+  extras_off: string[]; // Camp extras you've switched off
+  sky: "clock" | "mode"; // Camp sky: the real time of day, or matching light and dark mode
+  hats: string[]; // cosmetics unlocked early (chests) or kept for good; free and level ones are implicit
   height_m: number;
   birthday: string | null; // "MM-DD"
   timezone: string;
@@ -66,7 +70,11 @@ export const DEFAULT_SETTINGS: Settings = {
   pet_eyes: "dot",
   hat: null,
   face: null,
+  wear: null,
   scene: "meadow",
+  home: "",
+  extras_off: [],
+  sky: "clock",
   hats: [],
   height_m: 1.62,
   birthday: null,

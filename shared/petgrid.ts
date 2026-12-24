@@ -43,6 +43,8 @@ export interface Look {
   species?: string;
   eyes?: string;
   face?: string | null;
+  /** outfit: worn on the body, or behind it (capes, wings, a backpack) */
+  wear?: string | null;
 }
 
 /**
@@ -1286,6 +1288,12 @@ export function buildPet(stage: number, mood: Mood, hat: string | null, look: Lo
     for (let x = Lx + 3; x < Rx - 1; x++) put(x, ey, "o");
   }
 
+  // ---- outfit: the part in front ----
+  const outfit = look.wear ? OUTFITS[look.wear] : undefined;
+  const neck = Math.min(g.length - 3, f.mouth + 2);
+  outfit?.front?.(bodyTools(g, cx, neck));
+  const backed = !!(outfit?.flow || outfit?.side);
+
   // ---- hats ----
   if (hat === "headband") {
     const hb = ey - (tall ? 4 : 3);
@@ -1302,7 +1310,7 @@ export function buildPet(stage: number, mood: Mood, hat: string | null, look: Lo
 
   const rows = g.map((r) => r.join(""));
   const hatSprite = hat ? HAT_SPRITES[hat] : undefined;
-  if (!hatSprite) return rows;
+  if (!hatSprite) return backed ? behind(rows, outfit!, cx, neck) : rows;
   const hw = Math.max(...hatSprite.grid.map((r) => r.length));
   const x0 = hatSprite.dx !== undefined ? cx + hatSprite.dx : cx - Math.floor(hw / 2);
   const y0 = f.hat - hatSprite.grid.length + (hatSprite.overlap ?? 2);
@@ -1317,8 +1325,167 @@ export function buildPet(stage: number, mood: Mood, hat: string | null, look: Lo
       if (yy >= 0 && xx >= 0 && xx < W) out[yy][xx] = c;
     }),
   );
-  return out.map((r) => r.join(""));
+  const worn = out.map((r) => r.join(""));
+  return backed ? behind(worn, outfit!, cx, neck + extra) : worn;
 }
+
+// ---- outfits ----
+interface BodyTools {
+  /** first and last row of the torso (the feet stay bare) */
+  top: number;
+  bottom: number;
+  cx: number;
+  /** colours the body's own pixels on a row, never its outline or the air */
+  fill: (y: number, c: (x: number, left: number, right: number) => string) => void;
+  /** paints one pixel if the body is there */
+  dot: (x: number, y: number, c: string) => void;
+  /** for `fill`: leave this pixel as it is */
+  keep: string;
+}
+
+/** The body's edges on a row, walking out from the middle (so a tail beside it isn't part of it). */
+function span(g: ArrayLike<ArrayLike<string>>, cx: number, y: number): [number, number] | null {
+  const row = g[y];
+  if (!row || row[cx] === "." || row[cx - 1] === ".") return null;
+  let l = cx - 1;
+  let r = cx;
+  while (l > 0 && row[l - 1] !== ".") l--;
+  while (r < row.length - 1 && row[r + 1] !== ".") r++;
+  return [l, r];
+}
+
+function bodyTools(g: string[][], cx: number, neck: number): BodyTools {
+  const bottom = g.length - 2 - Math.round((g.length - neck) * 0.28);
+  const keep = "";
+  const dot = (x: number, y: number, c: string) => {
+    const cur = g[y]?.[x];
+    if (c !== keep && cur && cur !== "." && cur !== "o") g[y][x] = c;
+  };
+  return {
+    keep,
+    top: neck,
+    bottom: Math.max(neck + 1, bottom),
+    cx,
+    dot,
+    fill: (y, c) => {
+      const s = span(g, cx, y);
+      if (!s) return;
+      // the same reach on both sides, so a tail that touches the body keeps its own colour
+      const half = Math.min(cx - s[0], s[1] - cx + 1);
+      for (let x = cx - half; x < cx + half; x++) dot(x, y, c(x, cx - half, cx + half - 1));
+    },
+  };
+}
+
+interface Outfit {
+  front?: (b: BodyTools) => void;
+  /** pixels beside the body, for a row counted down from the neck: outwards from its edge (capes) */
+  flow?: (row: number, rows: number) => string;
+  /** a drawing standing beside the body, `up` rows above the neck, first column against it (wings, a pack) */
+  side?: { grid: string[]; up: number };
+}
+
+const PAD = 8;
+
+/** Draws what's behind the body: it only ever fills empty air, the same on both sides. */
+function behind(rows: string[], o: Outfit, cx: number, neck: number): string[] {
+  const side = ".".repeat(PAD);
+  const g = rows.map((r) => (side + r + side).split(""));
+  const body = rows.map((r) => side + r + side);
+  const mid = cx + PAD;
+  const last = rows.length - 2;
+  const lay = (y: number, l: number, r: number, art: string) => {
+    for (let i = 0; i < art.length; i++)
+      if (art[i] !== ".") for (const x of [l - 1 - i, r + 1 + i]) if (body[y]?.[x] === ".") g[y][x] = art[i];
+  };
+  if (o.flow)
+    for (let y = Math.max(0, neck - 6); y <= last; y++) {
+      const s = span(body, mid, y);
+      if (s) lay(y, s[0], s[1], o.flow(y - neck, last - neck));
+    }
+  if (o.side) {
+    // stand it against the torso (the narrower side, so a tail doesn't push it out)
+    let half = 0;
+    for (let y = neck; y <= Math.min(last, neck + 3); y++) {
+      const s = span(body, mid, y);
+      if (s) half = Math.max(half, Math.min(mid - s[0], s[1] - mid + 1));
+    }
+    const top = Math.min(neck - o.side.up, rows.length - 1 - o.side.grid.length);
+    o.side.grid.forEach((art, i) => lay(top + i, mid - half, mid + half - 1, art));
+  }
+  return g.map((r) => r.join(""));
+}
+
+/** A cape: narrow at the shoulders, wider towards the hem. */
+const cape = (cloth: (row: number, i: number) => string) => (row: number, rows: number) => {
+  // (round bodies with a low neck get theirs from a little higher up)
+  const from = Math.min(0, rows - 6);
+  if (row < from) return "";
+  const w = Math.min(5, 1 + Math.floor((row - from) / 2));
+  if (row === rows) return "o".repeat(w);
+  return Array.from({ length: w }, (_, i) => (i === w - 1 ? "o" : cloth(row, i))).join("");
+};
+
+const scarf =
+  (stripe: (x: number) => string) =>
+  ({ top, cx, fill, dot }: BodyTools) => {
+    fill(top, stripe);
+    fill(top + 1, (x) => (stripe(x) === "R" ? "r" : stripe(x)));
+    // the loose end
+    for (let i = 2; i < 5; i++) for (const x of [cx + 2, cx + 3]) dot(x, top + i, stripe(x + i * 2));
+  };
+
+const OUTFITS: Record<string, Outfit> = {
+  scarf: { front: scarf(() => "R") },
+  xmasscarf: { front: scarf((x) => ((x >> 1) % 2 ? "w" : "R")) },
+  cape: {
+    front: ({ top, cx, fill, dot }) => {
+      fill(top, () => "R");
+      dot(cx - 1, top, "g");
+      dot(cx, top, "g");
+    },
+    flow: cape((row, i) => ((row + i) % 5 === 4 ? "r" : "R")),
+  },
+  starcape: {
+    front: ({ top, cx, fill, dot }) => {
+      fill(top, () => "V");
+      dot(cx - 1, top, "y");
+      dot(cx, top, "y");
+    },
+    flow: cape((row, i) => ((row * 3 + i * 5) % 11 === 3 ? "y" : "V")),
+  },
+  backpack: {
+    // two straps, halfway out from the middle
+    front: ({ top, bottom, cx, fill, dot, keep }) => {
+      let half = 0;
+      fill(top, (_x, l, r) => ((half = (r - l + 1) / 2), keep));
+      const at = Math.max(3, Math.round(half * 0.6));
+      for (let y = top; y <= Math.min(bottom, top + 4); y++) for (const x of [cx - at, cx + at - 1]) dot(x, y, y === top + 2 ? "y" : "G");
+    },
+    side: { up: 3, grid: ["ooo", "nno", "nno", "ooo", "GGo", "GGo", "GGGo", "GyGo", "GGGo", "oooo"] },
+  },
+  wings: {
+    side: { up: 5, grid: [".....oo.", "...oowwo", ".oowwwwo", "owwwwwwo", "wwwwwwo.", "wwwwwwo.", "ovwwwo..", ".oovwo..", "...oo..."] },
+  },
+  tang: {
+    front: ({ top, bottom, cx, fill, dot }) => {
+      for (let y = top; y <= bottom; y++) fill(y, () => (y === bottom ? "g" : "R"));
+      for (let y = top; y < bottom; y += 2) {
+        dot(cx - 1, y, "g");
+        dot(cx, y, "g");
+      }
+    },
+  },
+  ndtee: {
+    front: ({ top, bottom, fill }) => {
+      const half = Math.floor((top + bottom) / 2);
+      for (let y = top; y <= bottom; y++) fill(y, () => (y <= half ? "R" : "w"));
+    },
+  },
+};
+
+/** Outfits that reach out past the body (capes, wings, the pack). */
+export const isWide = (wear: string | null | undefined) => !!wear && !!(OUTFITS[wear]?.flow || OUTFITS[wear]?.side);
 
 const HAPPY: [number, number, string][] = [[-2, 0, "k"], [-1, 0, "r"], [0, 0, "r"], [1, 0, "k"], [-1, 1, "k"], [0, 1, "k"]];
 const SMILE: [number, number, string][] = [[-2, 0, "k"], [1, 0, "k"], [-1, 1, "k"], [0, 1, "k"]];
@@ -1348,5 +1515,11 @@ const HAT_SPRITES: Record<string, { grid: string[]; overlap?: number; dx?: numbe
   flower: { grid: ["..ooo..", ".owwwo.", "owwywwo", "owyyywo", "owwywwo", ".owwwo.", "..ooo.."], overlap: 4, dx: 3 },
   bow: { grid: ["oo.....oo", "oPPoooPPo", "oPwPoPwPo", "oPPoooPPo", "oo.....oo"], overlap: 3 },
   beanie: { grid: ["....yy....", "..oooooo..", ".oRRRRRRo.", "oRRwRRwRRo", "oooooooooo"], overlap: 2 },
+  santa: { grid: [".......oo.", "....ooowwo", "...oRRRwwo", "..oRRRRRoo", ".oRRRRRRo.", "owwwwwwwwo", "oooooooooo"], overlap: 2 },
+  lion: {
+    grid: ["....oyyo....", "..oooyyooo..", ".oFFFRRFFFo.", "oFRwwRRwwRFo", "oFRwkRRkwRFo", "ofRRRggRRRfo", "oFwFwFFwFwFo", ".oooooooooo."],
+    overlap: 3,
+  },
+  ndcap: { grid: ["..oooooo....", ".oRRwwRRo...", "oRRRwwRRRooo", "owwwwwwwwwwo", "oooooooooooo"], overlap: 2 },
   cap: { grid: ["..oooooo....", ".oBBBBBBo...", "oBBwBBBBBooo", "oooooooooooo"], overlap: 2 },
 };

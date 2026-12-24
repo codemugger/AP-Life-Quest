@@ -64,7 +64,7 @@ export default function Characters() {
             <div key={ch.id} className={`panel char-card ${last ? "tinted" : ""}`} style={{ margin: 4 }}>
               <div className="char-pet">
                 {s ? (
-                  <Pet stage={s.stage} mood={s.fainted ? "fainted" : "happy"} color={s.color} species={s.species} eyes={s.eyes} hat={s.hat} face={s.face} scale={4} maxW={130} maxH={96} className="pet-sprite" />
+                  <Pet stage={s.stage} mood={s.fainted ? "fainted" : "happy"} color={s.color} species={s.species} eyes={s.eyes} hat={s.hat} face={s.face} wear={s.wear} scale={4} maxW={130} maxH={96} className="pet-sprite" />
                 ) : (
                   <span style={{ fontSize: 40 }}>❔</span>
                 )}

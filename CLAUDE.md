@@ -5,7 +5,8 @@ Excel reward system. Owner: Anson (Singapore). Invite-only: the owner plus peopl
 person has private characters. Used mainly on an iPhone (home-screen PWA) and a Windows laptop.
 
 **Current version: v2.11.0** (Simplified Chinese for Singapore + chat with your pet), shipped 2026-12-17.
-**Waiting for "merge and ship": v2.12.0** (soundtrack, times in the Log, a big bug-fix round) on `feature/soundtrack-log-times`.
+**Waiting for "merge and ship": v3.0.0** (Mochi's world: ten looks and levelling features, plus everything in v2.12.0) on `feature/v3-mochis-world`.
+That branch contains `feature/soundtrack-log-times` (v2.12.0, never shipped by itself: Anson wanted one big update).
 Update this line, "Release history" and "Open items" every time you ship.
 
 ## Read these instead of re-exploring
@@ -37,8 +38,8 @@ Update this line, "Release history" and "Open items" every time you ship.
 
 ## Commands
 
-`npm run dev` (http://localhost:5173) · `npm run typecheck` · `npx vitest run` (115 unit tests) · `npm run build` ·
-`npm run test:api` (261 e2e checks, see below) · `npm run deploy` (check → build → D1 migrate → deploy) ·
+`npm run dev` (http://localhost:5173) · `npm run typecheck` · `npx vitest run` (134 unit tests) · `npm run build` ·
+`npm run test:api` (297 e2e checks, see below) · `npm run deploy` (check → build → D1 migrate → deploy) ·
 `npm run versions` / `npm run rollback`. Full list: README §16.
 
 ## Hard rules (never break)
@@ -104,11 +105,19 @@ Update this line, "Release history" and "Open items" every time you ship.
 - **Looks:**
   - Seasonal themes (Original/Spring/Summer/Autumn/Winter/Lunar New Year + Auto), each light and dark. Dark mode can follow a schedule.
   - Original palettes plus your own colour.
+  - The Camp sky follows the clock in the player's timezone (night, dawn, day, dusk), or light and dark mode if they choose so.
   - Camp shows a Singapore skyline behind the campsite, with 5 scenes, Singapore festive touches and gentle pet idle moments.
 - **Fonts:**
   - Choices: Classic (Jersey 10, default), Pixel Smooth, Rounded, Hyperlegible, Phone's own and Handwritten. Titles can be pixel or "same as text".
   - Rejected as hard to read: Pixelify Sans, DotGothic16, VT323, Handjet, Lexend.
 - **Pets:** hand-drawn evolutions, picked from Shiba, Penguin, Cat, Bear and Red panda (plus blob, bunny and dino).
+- **Growing with you (v3.0, all ten ideas picked by Anson):**
+  - Homes: tent, attap hut (7), kampung house (18), Peranakan shophouse (30), Supertree house (45), always where the tent stood. Camp extras from level 28 to 60.
+  - The garden and postcards only count what got done, **never calories or weight**.
+  - Life skills count XP since the first day. New Game+ keeps skills, garden, postcards, homes and outfits.
+  - Festive hats and outfits (Christmas, CNY, National Day) are open to everyone in season; 20 quests in one festival week keeps them. Chests never drop them.
+  - Welcome back: after 2+ days with nothing done, the next 3 quests pay +50% XP. The missed days still cost the usual.
+  - Pengu the shopkeeper never suggests waiver tickets, alcohol or items tied to a tracker.
 - **Music (v2.12):**
   - `122. Shop BGM` plays only in the Shop, and nothing else plays there. Every other section starts a random song (a shuffled bag, so no quick repeats). ☰ More keeps the current one.
   - On by default at 40%, muted in Settings, separate from sound effects. On an iPhone it follows the silent switch.
@@ -139,6 +148,10 @@ Update this line, "Release history" and "Open items" every time you ship.
 
 - Quest ids are `INTEGER PRIMARY KEY`, so they get reused. Deleting a quest forever moves its log/promise/ledger refs to a negative id (`RETIRE_QUEST` in crud).
 - Deleting a shop item or voucher works the same way (`RETIRE_ITEM`): history moves to a negative id, so a new item never inherits it.
+- **Levels bring things in one place:** `shared/trail.ts` builds the trail from `HOMES`, `EXTRAS`, `COSMETICS`, `STAGES` and `TITLES`. Add to those lists, never to the trail. New Game+ copies what was reached into the `hats` setting (`backup.ts`), so `reached()` and `isUnlocked()` need both `hats` and the level.
+- **Garden grades** are saved when a day closes; days without a row (before v3, or today) are worked out in `worker/world.ts`. `quest_log.area` remembers the skill a completion trained.
+- `useServer(path)` in `src/store.tsx` loads a tab's own data (garden, skills, postcards) and refreshes it when the game changes.
+- **Dark mode CSS** needs both `:root[data-theme="night"]` and `@media (prefers-color-scheme: dark) { :root:not([data-theme="day"]) … }`: Auto sets no attribute.
 - `ledger.ts` is UTC text without a zone: show it with `storedWhen` or `storedDate` (`shared/dates.ts`), never `new Date(ts)`.
 - **Pages** load with `lazyPage` and sit in a `Boundary` (`src/components/Boundary.tsx`). The server answers a missing build file with `index.html` and status 200, so `sw.js` must never cache HTML under a file name.
 - **Forms:** `Field` is a `<label>`: a tap anywhere in it presses its first button. Use `<Field group>` around chips and button groups. Buttons that save go through `useSolo` (`ui.tsx`), so a double tap saves once.
@@ -170,12 +183,14 @@ Update this line, "Release history" and "Open items" every time you ship.
   The suite needs a fresh DB each run, claims the owner (`anson` / `owner-password-123`, dev only) and ends with 2FA off.
 - **Visual sweep:** `.claude/tools/ui-sweep.cjs` (see its header) needs playwright-core installed in a scratch folder plus Microsoft Edge (`channel: "msedge"`). Run it after `test:api` on the same scratch server. It reports leftover English, unfilled `{slots}`, sideways overflow and console errors, and saves screenshots.
   - `last_character` is per account: two browser scripts on one server switch each other's character. Run EN and ZH one after the other, or on two servers with their own databases.
+- A server or test process that stops with code 9 and no error was killed from outside (parallel shells), not by the app: start it again and re-run.
 - **Run Playwright from PowerShell.** Edge failed to launch from Bash once and took the dev server down with it.
 - **Web Push test:** `launchPersistentContext(dir, { channel: "msedge" })` + `grantPermissions(["notifications"])`, then check `registration.getNotifications()`. Normal contexts are incognito and have no Push API.
 - **Playwright and ProseMirror:** Playwright types faster than ProseMirror syncs its selection, so add small waits.
 - **File encoding:** never edit files through PowerShell `Get-Content`/`Set-Content` (Windows-1252 garbles emoji; utf8 adds a BOM). Use the Edit/Write tools.
 - **Bash heredocs** can drop backslashes, so write scripts that contain regexes with the Write tool.
 - **Excel exports:** check them with `py` + openpyxl (user site-packages, so not `py -I`).
+- **`--local` scripts** (`set-password`, `push-keys`) write `.dev.vars` in the folder you run them from. Never pipe them into something that stops early (`Select-Object -First`): that emptied the file once. `dist/ap_life_quest/.dev.vars` holds the last build's copy.
 - **Push keys:** `npm run push-keys` writes Cloudflare secrets. Claude's auto mode blocks that, so the owner must run it.
 
 ## Release history
@@ -195,11 +210,13 @@ Update this line, "Release history" and "Open items" every time you ship.
 | v2.9.0 | 2026-11-25 | Choosable app fonts |
 | v2.10.0 | 2026-12-14 | 30-day EMA planner + custom EMA bands |
 | v2.11.0 | 2026-12-17 | Simplified Chinese (Singapore) + pet chat |
-| v2.12.0 | not shipped yet | Soundtrack, times in the Log, bug-fix round |
+| v2.12.0 | never shipped alone | Soundtrack, times in the Log, bug-fix round (part of v3.0.0) |
+| v3.0.0 | not shipped yet | Mochi's world: homes, trail, garden, skills, postcards, festive outfits, clock skies, evolution scene, shopkeeper, welcome back |
 
 ## Open items
 
 - Live phone reminders need the owner to run `npm run push-keys` once (still pending).
-- v2.12.0 waits for Anson's test and "merge and ship". After shipping, open the live `/api/music/title.mp3`, `/api/music/title` and `/%61pi/music/title.mp3` without logging in: each must give 401 or the app's page, never a song.
+- v3.0.0 waits for Anson's test and "merge and ship". After shipping, open the live `/api/music/title.mp3`, `/api/music/title` and `/%61pi/music/title.mp3` without logging in: each must give 401 or the app's page, never a song.
 - Music on a real iPhone hasn't been tested by Claude (no device).
-- Ten looks and levelling ideas are proposed on a page ("AP Life Quest ideas"), waiting for Anson's picks. Suggested first: a home that grows, trail map, year garden, shopkeeper.
+- Homes and outfits reached in a season that ended before v3 aren't kept (New Game+ only started saving them in v3). `seasons.summary.level` has what a one-time fix would need.
+- Should music start switched on for invited people? Asked, not answered: it stays on at 40%.

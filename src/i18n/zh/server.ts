@@ -352,6 +352,14 @@ const zh: Record<string, string> = {
   "Site not found": "找不到这个网站",
   "That picture is too big for an icon": "这张图片太大，不能当图标",
   "Icons must be PNG, JPEG, WebP or GIF": "图标必须是 PNG、JPEG、WebP 或 GIF",
+
+  // ---- v3: welcome-back bonus, homes and festive items (worker/game.ts, worker/game/api.ts) ----
+  "{quest} · 👋 welcome back": "{quest} · 👋 欢迎回来",
+  "Welcome back! Your next {n} quests pay {pct}% more XP": "欢迎回来！你接下来的{n}个任务XP多{pct}%",
+  "{item} only comes out for {festival}": "{item}只在{festival}期间出现",
+  "Unknown home": "没有这个家",
+  "Unknown Camp extra": "没有这个营地装饰",
+  "The sky follows the clock or the light and dark mode": "天空只能跟着时钟或浅色和深色模式",
 };
 
 export default zh;

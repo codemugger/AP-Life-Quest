@@ -90,7 +90,7 @@ Hono tries handlers in the order you registered them. Both apps here end with a 
        if (k === "lang" && !isLang(val)) throw bad("Language must be en or zh");
      ```
      The loop goes key by key: allow-listed names, numbers checked against `RANGES`, then specific checks (`isLang` from `shared/i18n.ts` is a TypeScript *type guard*: `(x: unknown): x is Lang`). All the writes go into one `ctx.db.batch(stmts)`, so either every setting saves or none do.
-   - `export const VERSION = "2.12.0"` is passed into `buildState`, so the UI can show *"App v… · server v…"* in Settings.
+   - `export const VERSION = "3.0.0"` is passed into `buildState`, so the UI can show *"App v… · server v…"* in Settings.
 
 4. **[worker/crud.ts](../../worker/crud.ts): generic create/update/delete, by allow-list.**
    - `ENTITIES` lists every editable table and, for each, every editable column with its kind and limits (`["int", { min: 0, max: 100000 }]`, enums, `url`, `images`...).

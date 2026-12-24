@@ -1,5 +1,6 @@
 // Builds the full game state the UI renders from (one batched read).
 import { addDays, monthStart } from "../shared/dates";
+import { festiveWeek } from "../shared/festive";
 import { levelInfo, petStage, titleFor } from "../shared/levels";
 import { dailyStreak, STREAK_DAYS } from "../shared/schedule";
 import { checkRule, limitPeriodStart, parseRule, streakMultiplier, type RuleInputs } from "../shared/rules";
@@ -8,11 +9,13 @@ import { rows, stmt } from "./db";
 import { progressFor, seasonStats } from "./achievements";
 import type { Ctx } from "./game";
 import { goalPct } from "./progress";
+import { festiveNow, finishedBetween } from "./world";
 
 export async function buildState(ctx: Ctx, version: string): Promise<GameState> {
   const db = ctx.db;
   const S = ctx.season;
   const t = ctx.today;
+  const festive = festiveWeek(t);
   const res = await db.batch([
     db.prepare("SELECT * FROM seasons ORDER BY id"), // 0
     db.prepare("SELECT * FROM quests ORDER BY sort, id"), // 1
@@ -77,6 +80,7 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
        WHERE q.type = 'daily' AND q.active = 1 AND l.date >= ?`,
       addDays(t, -STREAK_DAYS),
     ), // 26
+    finishedBetween(db, festive?.from ?? t, festive?.to ?? t), // 27
   ]);
 
   const tot = res[21].results[0] as { ap: number; xp: number; today: number; month: number };
@@ -153,6 +157,7 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
       promise_streak: p.promise_streak ?? 0,
       best_promise_streak: p.best_promise_streak ?? 0,
       fast_started_at: p.fast_started_at,
+      welcome_left: p.welcome_left ?? 0,
       ap: tot.ap,
       xp: tot.xp,
       level: lv.level,
@@ -193,5 +198,6 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
     },
     notes: rows<NoteRef>(res[24]),
     promises: rows<GameState["promises"][number]>(res[25]),
+    festive: festiveNow(ctx, (res[27].results[0] as { c: number }).c),
   };
 }

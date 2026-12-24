@@ -2,7 +2,6 @@
 import { daysBetween, hourInTz, weekStart } from "../shared/dates";
 import { N, t, tp } from "./i18n";
 import { questDue } from "../shared/schedule";
-import { lightMode } from "../shared/themes";
 import type { GameState, Quest } from "../shared/types";
 import type { Mood } from "./sprites";
 
@@ -61,14 +60,6 @@ export function localHour(s: GameState) {
   return hourInTz(new Date(), s.settings.timezone);
 }
 
-export function isNight(s: GameState) {
-  const mode = lightMode(s.settings, new Date());
-  if (mode === "night") return true;
-  if (mode === "day") return false;
-  const h = localHour(s);
-  return h >= 19 || h < 7;
-}
-
 export function petMood(s: GameState): Mood {
   const p = s.player;
   if (p.fainted) return "fainted";
@@ -105,6 +96,7 @@ export function petLine(s: GameState): string {
   if (valueOn(s, "weight", s.today) === null && h >= 6 && h < 11) return t("Good morning! Hop on the scale? ⚖️");
   if (valueOn(s, "calories", s.today) === null && h >= 20) return t("Did we log calories today? 🍱");
   if (p.hp < 35) return t("I'm feeling weak… a quest or a potion would help 🧪");
+  if (p.welcome_left > 0) return tp(p.welcome_left, "You're back! Your next quest pays extra XP 👋", "You're back! Your next {n} quests pay extra XP 👋");
   if (p.streak >= 3) return t("🔥 {n}-day streak! Don't break it!", { n: p.streak });
   const seed = new Date().getHours() + new Date().getDate();
   return t(IDLE[seed % IDLE.length]);

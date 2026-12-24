@@ -74,7 +74,7 @@ Rule of thumb: fields are a *cache*. Anything you can't afford to lose goes to s
    ```
    `blockConcurrencyWhile` holds every incoming request until the schema is ready. `migrate()` keeps a one-row table `_schema (version)` and applies each entry of `SCHEMA` that's newer, **each step in its own `transactionSync`** together with the version bump. A step either fully applies or not at all.
 
-   `SCHEMA` lists `migrations/0001_init.sql` (the v1 single-player schema, reused) and then `worker/schema/0002_media.sql` to `0007_grace_clock.sql`. The comment says *"Only ever append."* Editing an old step would never re-run on objects that already passed it.
+   `SCHEMA` lists `migrations/0001_init.sql` (the v1 single-player schema, reused) and then `worker/schema/0002_media.sql` to `0008_world.sql`. The comment says *"Only ever append."* Editing an old step would never re-run on objects that already passed it.
 
    The design choice is **lazy, per-tenant migration**: after a deploy, each character upgrades itself the next time it wakes. There's no "migrate 10,000 tenants" job. The trade-off is that a bad migration surfaces character by character, and there's no easy down-migration, hence the repo's *additive-only* rule.
 
@@ -176,11 +176,11 @@ Example output (your ids and names will differ):
 
 ```
 D1 knows 2 live character(s)
-3f1c0a9b2d4e...  0b6e4c1a-...-9d2f  'Mochi Fan'  schema v7  37 tables  _meta=['char_id', 'origin']  296 KB
-a82d77e01c5b...  5d0f2e7c-...-11ab  'Test Hero'  schema v7  37 tables  _meta=['char_id', 'origin', 'owner_templates']  780 KB
+3f1c0a9b2d4e...  0b6e4c1a-...-9d2f  'Mochi Fan'  schema v8  39 tables  _meta=['char_id', 'origin']  296 KB
+a82d77e01c5b...  5d0f2e7c-...-11ab  'Test Hero'  schema v8  39 tables  _meta=['char_id', 'origin', 'owner_templates']  780 KB
 ```
 
-- `_schema.version` is 7, the same as `SCHEMA.length`: every step has been applied. (The ~37 tables include Miniflare's helper table.)
+- `_schema.version` is 8, the same as `SCHEMA.length`: every step has been applied. (The ~39 tables include Miniflare's helper table.)
 - Step 5 raises `sqlite3.OperationalError: attempt to write a readonly database`.
 - **(a)** `remember()` writes `char_id`/`origin` only when a *proxied game request* arrives. A character that was created (`__internal/init`) but never opened has none yet. `owner_templates` is set only when the owner creates a character.
 - **(b)** Step 1 of `SCHEMA` reuses `migrations/0001_init.sql`, the v1 single-player schema, which included its own sessions and login-attempt tables. In a character database they're unused leftovers. Evolving systems collect warts like this, and the additive-only rule means they stay.

@@ -2,6 +2,7 @@
 import { useMemo, useState, type ReactElement } from "react";
 import { PRIORITIES, PRIORITY_ORDER, priorityOf } from "../../shared/priority";
 import { DIFFICULTY } from "../../shared/rules";
+import { AREAS } from "../../shared/skills";
 import type { GameState } from "../../shared/types";
 import { N, st, t } from "../i18n";
 import { useGame } from "../store";
@@ -34,18 +35,6 @@ interface Spec {
   /** turn a stored row into an editor draft */
   fromRow?: (r: Record<string, any>) => Record<string, any>;
 }
-
-const AREAS: [string, string][] = [
-  ["body", N("💪 Body & health")],
-  ["mind", N("📚 Mind & learning")],
-  ["career", N("💼 Career & coaching")],
-  ["family", N("👪 Family")],
-  ["social", N("🫶 Friends & social")],
-  ["money", N("💰 Money")],
-  ["home", N("🏠 Home")],
-  ["fun", N("🎮 Fun")],
-  ["life", N("🌱 Life")],
-];
 
 const ACH_RULES: [string, string, "n" | "metric+n" | "metric" | "none"][] = [
   ["quests_done", N("Complete N quests"), "n"],
@@ -87,7 +76,7 @@ function specs(s: GameState): Record<string, Spec> {
   const metricOpts: [string, string][] = s.metrics.map((m) => [m.key, `${m.emoji} ${m.name}`]);
   // categories are stored (and compared) as written; starter ones are shown in the app's language
   const categories = [...new Set(s.shop.map((i) => i.category))];
-  const areas = AREAS.map(([k, l]): [string, string] => [k, t(l)]);
+  const areas = AREAS.map((a): [string, string] => [a.id, t(a.label)]);
   return {
     quests: {
       title: t("quest"),

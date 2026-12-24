@@ -4,6 +4,7 @@
 // 500 rows of one table, so saving and loading cost the Worker almost no CPU however big the game gets.
 import { addDays } from "../shared/dates";
 import { levelInfo } from "../shared/levels";
+import { levelItems } from "../shared/trail";
 import { MAX_DOC_CHARS, sanitizeDoc } from "../shared/notedoc";
 import { all, bad, first, HttpError, notFound, stmt } from "./db";
 import { savePlayer, settingStmt, totals, type Ctx } from "./game";
@@ -17,6 +18,8 @@ export const DATA_TABLES = [
   "player",
   "day_closures",
   "rest_days",
+  "garden",
+  "postcards",
   "quests",
   "quest_log",
   "promises",
@@ -321,6 +324,9 @@ export async function seasonReset(ctx: Ctx, name: string) {
     // Promises still open belong to the old season: let them go, so today's can be made again.
     stmt(db, "DELETE FROM promises WHERE date > ?", ctx.closed),
   ]);
+  // Homes, Camp extras and outfits you've reached stay yours at level 1.
+  const kept = [...new Set([...ctx.s.hats, ...levelItems(summary.level)])];
+  if (kept.length > ctx.s.hats.length) await settingStmt(ctx, "hats", (ctx.s.hats = kept)).run();
   ctx.season = id;
   ctx.seasonStart = ctx.today;
   Object.assign(ctx.player, {
@@ -333,6 +339,8 @@ export async function seasonReset(ctx: Ctx, name: string) {
     fast_started_at: null,
     last_processed: ctx.closed,
     rewarded_level: 1,
+    idle_days: 0,
+    welcome_left: 0,
   });
   await savePlayer(ctx);
   ctx.fx.push({ t: "toast", msg: "New Game+ started. Fresh season, same you — let's go!", emoji: "🌱" });

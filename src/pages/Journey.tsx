@@ -1,5 +1,6 @@
-// Journey: life goals (milestones / tracker / manual), sprint boss raids, and life events.
-import { useState } from "react";
+// Journey: life goals (milestones / tracker / manual), sprint boss raids, life events, and how far you've
+// come: the trail, the year garden, life skills and postcards.
+import { useEffect, useState } from "react";
 import { daysBetween, prettyDate } from "../../shared/dates";
 import type { Goal, LifeEvent, Sprint } from "../../shared/types";
 import { t, tp } from "../i18n";
@@ -10,20 +11,33 @@ import { Rich } from "../components/Rich";
 import { parseImages } from "../media";
 import { Bar, Empty, HelpLink, Modal, Panel, Tabs, useSolo } from "../components/ui";
 import { fmt, latest, relDay } from "../util";
+import GardenTab from "../components/Garden";
+import PostcardsTab from "../components/Postcards";
+import SkillsTab from "../components/Skills";
+import { TrailTab } from "../components/Trail";
 
-type Tab = "goals" | "sprints" | "events";
+const TABS = ["goals", "sprints", "events", "trail", "garden", "skills", "postcards"] as const;
+type Tab = (typeof TABS)[number];
 
 export default function Journey({ sub }: { sub?: string }) {
-  const [tab, setTab] = useState<Tab>((["goals", "sprints", "events"].includes(sub ?? "") ? sub : "goals") as Tab);
+  const [tab, setTab] = useState<Tab>(TABS.find((x) => x === sub) ?? "goals");
   const [edit, setEdit] = useState<{ entity: string; row: Record<string, unknown> } | null>(null);
   const open = (entity: string, row: object = {}) => setEdit({ entity, row: row as Record<string, unknown> });
+  // tapping a tab only rewrites the address, so a link back to the first one has to switch the tab here
+  useEffect(() => {
+    const follow = () => setTab((now) => TABS.find((x) => x === location.hash.split("/")[2]) ?? now);
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   return (
     <>
       <div className="page-head">
-        <h1>{t("🗺️ Journey")} <HelpLink to="journey" /></h1>
-        <button className="btn primary" onClick={() => open(tab === "goals" ? "goals" : tab === "sprints" ? "sprints" : "events")}>
-          {tab === "goals" ? t("＋ New goal") : tab === "sprints" ? t("＋ New sprint") : t("＋ New event")}
-        </button>
+        <h1>{t("🗺️ Journey")} <HelpLink to={tab === "goals" || tab === "sprints" || tab === "events" ? "journey" : "grow"} /></h1>
+        {(tab === "goals" || tab === "sprints" || tab === "events") && (
+          <button className="btn primary" onClick={() => open(tab)}>
+            {tab === "goals" ? t("＋ New goal") : tab === "sprints" ? t("＋ New sprint") : t("＋ New event")}
+          </button>
+        )}
       </div>
       <Tabs<Tab>
         value={tab}
@@ -35,11 +49,19 @@ export default function Journey({ sub }: { sub?: string }) {
           { id: "goals", label: t("🎯 Goals") },
           { id: "sprints", label: t("⚔️ Sprints") },
           { id: "events", label: t("📅 Events") },
+          { id: "trail", label: t("🥾 Trail") },
+          { id: "garden", label: t("🌷 Garden") },
+          { id: "skills", label: t("🌱 Skills") },
+          { id: "postcards", label: t("📮 Postcards") },
         ]}
       />
       {tab === "goals" && <Goals open={open} />}
       {tab === "sprints" && <Sprints open={open} />}
       {tab === "events" && <Events open={open} />}
+      {tab === "trail" && <TrailTab />}
+      {tab === "garden" && <GardenTab />}
+      {tab === "skills" && <SkillsTab />}
+      {tab === "postcards" && <PostcardsTab />}
       {edit && <Editor entity={edit.entity} row={edit.row} onClose={() => setEdit(null)} />}
     </>
   );
