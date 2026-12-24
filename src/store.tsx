@@ -124,13 +124,10 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [load]);
 
-  // A new day starts on "today". (Yesterday stays open during the grace hours, so without this an app left
-  // open overnight, or opened from its saved copy, would quietly go on logging for yesterday.)
-  const dayRef = useRef("");
+  // Keep logDate valid as days roll over. While yesterday is still open (grace hours) the app stays on it,
+  // so you can finish logging it. That's on purpose: don't jump to the new day.
   useEffect(() => {
-    if (!state) return;
-    if (state.today !== dayRef.current || !state.editable.includes(logDate)) setLogDate(state.today);
-    dayRef.current = state.today;
+    if (state && !state.editable.includes(logDate)) setLogDate(state.today);
   }, [state, logDate]);
 
   const refresh = useCallback(async () => {
