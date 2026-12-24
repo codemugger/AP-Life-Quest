@@ -111,7 +111,7 @@ first time it's shown. Smaller first download; the price is a short wait (and no
          const r = await api<{ fx?: Fx[]; data?: unknown }>(g(path), { method: method ?? "POST", body: body ?? {} });
          const s = await api<GameState>(g("state"));
          setState(s);
-         setSoundEnabled(s.settings.sound);
+         applyAudio(s.settings);           // sound effects and music on or off
          if (r.fx?.length) fx.play(r.fx, localizeState(s));
          return r.data;
        } catch (e) { handleErr(e); throw e; } finally { setBusy(false); }
@@ -141,7 +141,9 @@ first time it's shown. Smaller first download; the price is a short wait (and no
    re-renders on any change. Fine at this size; large apps split contexts or use a store with selectors.
 
 4. **Code splitting.** In [src/App.tsx](../../src/App.tsx), Camp and Quests (the first screens) are imported
-   normally; Body, Notes, Shop, Settings and the rest are `lazy`. Other on-demand pieces: the notes editor
+   normally; Body, Notes, Shop, Settings and the rest are lazy, through `lazyPage`
+   ([Boundary.tsx](../../src/components/Boundary.tsx)): after a deploy, an app that was still open asks for
+   page files that no longer exist, so it reloads itself once instead of failing. Other on-demand pieces: the notes editor
    (`NoteEditor` in `src/pages/Notes.tsx`, the heavy TipTap library), the Excel export
    (`await import("../export")` in Settings), and the Chinese dictionaries (`import("./i18n/zh")` in
    [src/i18n.tsx](../../src/i18n.tsx)), so English users never download them.
@@ -178,6 +180,9 @@ first time it's shown. Smaller first download; the price is a short wait (and no
      the cached one: a fast open on a weak signal.
    - **Never `/api/`.** Game data must be fresh and private; its last-known copy lives in `localStorage`,
      which logout wipes. `trim()` caps the cache at 150 files; `activate` deletes old cache versions.
+   - **Never the page under a file's name.** Ask for a deleted build file and the server answers with
+     `index.html` (the single-page fallback), status 200. `isPage()` checks the content type, so that answer
+     isn't cached for good as if it were the script.
    - It registers **only in production** (`import.meta.env.PROD` in `src/main.tsx`). In development Vite
      serves unbundled, constantly changing modules, and a caching proxy would serve you yesterday's code.
 

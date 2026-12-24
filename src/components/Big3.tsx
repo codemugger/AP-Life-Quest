@@ -16,8 +16,8 @@ const UNDO_MIN = 10;
 
 function usePromises() {
   const { state } = useGame();
-  // a promise is kept once its to-do is ticked on its day, or later while that day is still open
-  const isKept = (p: Promise3) => state.log.some((l) => l.quest_id === p.quest_id && l.date >= p.date);
+  // a promise is kept once its to-do is ticked (a to-do that was already done can't be promised)
+  const isKept = (p: Promise3) => state.log.some((l) => l.quest_id === p.quest_id);
   const today = state.promises.filter((p) => p.date === state.today);
   const yesterday = addDays(state.today, -1);
   // yesterday's promises, while its grace hours last

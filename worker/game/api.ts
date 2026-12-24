@@ -2,8 +2,11 @@
 // private SQLite database (exposed as c.env.DB). Auth and ownership are checked by the Worker
 // before a request ever reaches here.
 import { Hono, type Context } from "hono";
-import { COSMETICS, EYES, isUnlocked, levelInfo, SPECIES, type Slot } from "../../shared/levels";
+import { FESTIVALS, festivalOn } from "../../shared/festive";
+import { HOMES, isExtra, reached } from "../../shared/homes";
+import { COSMETICS, EYES, isFestive, isUnlocked, levelInfo, SPECIES, type Slot } from "../../shared/levels";
 import { isPetColor } from "../../shared/petgrid";
+import { SKY_CHOICES } from "../../shared/sky";
 import { bandsProblem, cleanBands, type EmaBand } from "../../shared/emaplan";
 import { FONT_IDS, TITLE_FONTS, type TitleFont } from "../../shared/fonts";
 import { isLang } from "../../shared/i18n";
@@ -55,8 +58,9 @@ import type { Vapid } from "../webpush";
 import { isClockTime } from "../../shared/dates";
 import { isPalette, THEME_CHOICES, type ThemeChoice } from "../../shared/themes";
 import { buildState } from "../state";
+import { album, garden, skills } from "../world";
 
-export const VERSION = "2.11.0";
+export const VERSION = "3.0.0";
 
 type GameEnv = { Bindings: { DB: D1Database; VAPID?: Vapid | null; CHAR_ID?: string | null } };
 type C = Context<GameEnv>;
@@ -83,9 +87,10 @@ const RANGES: Record<string, [number, number]> = {
   promise_max: [1, 5],
   promise_bonus: [0, 2],
   promise_hp: [0, 50],
+  music_volume: [0, 100],
 };
 
-const SLOT_OF: Record<string, Slot> = { hat: "hat", face: "face", scene: "scene" };
+const SLOT_OF: Record<string, Slot> = { hat: "hat", face: "face", wear: "wear", scene: "scene" };
 
 export const gameApp = new Hono<GameEnv>();
 
@@ -223,6 +228,11 @@ gameApp.post("/api/milestones/:id/toggle", (c) => act(c, (ctx) => toggleMileston
 gameApp.post("/api/sprint_tasks/:id/toggle", (c) => act(c, (ctx) => toggleTask(ctx, id(c))));
 gameApp.post("/api/achievements/:id/claim", (c) => act(c, (ctx) => claimAchievement(ctx, id(c))));
 
+// Journey: the year garden, life skills and the postcard album
+gameApp.get("/api/garden", async (c) => c.json(await garden(await loadCtx(c.env.DB), Number(c.req.query("year") || NaN))));
+gameApp.get("/api/skills", async (c) => c.json(await skills(await loadCtx(c.env.DB))));
+gameApp.get("/api/postcards", async (c) => c.json(await album(await loadCtx(c.env.DB))));
+
 // ledger
 gameApp.post("/api/ledger/:id/void", (c) => act(c, (ctx) => voidLedger(ctx, id(c))));
 gameApp.post("/api/ledger/adjust", (c) =>
@@ -248,6 +258,11 @@ gameApp.put("/api/settings", (c) =>
         const problem = bandsProblem(v);
         if (problem) throw bad(problem);
         stmts.push(settingStmt(ctx, k, cleanBands(v as EmaBand[])));
+        continue;
+      }
+      if (k === "extras_off") {
+        if (!Array.isArray(v) || !v.every(isExtra)) throw bad("Unknown Camp extra");
+        stmts.push(settingStmt(ctx, k, [...new Set(v as string[])]));
         continue;
       }
       const def = (DEFAULT_SETTINGS as unknown as Record<string, unknown>)[k];
@@ -279,10 +294,23 @@ gameApp.put("/api/settings", (c) =>
         if (val) {
           const item = COSMETICS.find((x) => x.id === val);
           if (!item || item.slot !== SLOT_OF[k]) throw bad("Unknown item");
-          if (!isUnlocked(String(val), ctx.s.hats, level))
-            throw bad(item.unlock === "chest" ? `${item.name} drops from chests` : `${item.name} unlocks at level ${item.unlock}`);
+          if (!isUnlocked(String(val), ctx.s.hats, level, festivalOn(ctx.today)?.id))
+            throw bad(
+              isFestive(item)
+                ? `${item.name} only comes out for ${FESTIVALS.find((f) => f.id === item.unlock)!.name}`
+                : item.unlock === "chest"
+                  ? `${item.name} drops from chests`
+                  : `${item.name} unlocks at level ${item.unlock}`,
+            );
         }
       }
+      if (k === "home") {
+        val ??= "";
+        const h = HOMES.find((x) => x.id === val);
+        if (val && !h) throw bad("Unknown home");
+        if (h && !reached(h, ctx.s.hats, level)) throw bad(`${h.name} unlocks at level ${h.level}`);
+      }
+      if (k === "sky" && !(SKY_CHOICES as readonly string[]).includes(String(val))) throw bad("The sky follows the clock or the light and dark mode");
       if (k === "timezone") {
         try {
           new Intl.DateTimeFormat("en", { timeZone: String(val) });
@@ -371,11 +399,11 @@ gameApp.post("/api/media", async (c) => {
 gameApp.get("/api/media/:id", async (c) => {
   // Pictures never change, so an ETag lets the browser re-check access cheaply (304) on every view,
   // instead of keeping them readable from cache after logging out.
-  const etag = `"m${id(c)}"`;
-  if (c.req.header("if-none-match") === etag) {
-    const exists = await first(c.env.DB, "SELECT 1 AS ok FROM media WHERE id = ?", id(c));
-    if (exists) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "private, no-cache" } });
-  }
+  // (The upload time is part of it: a deleted picture's id can be given to a new one.)
+  const known = await first<{ size: number; created_at: string }>(c.env.DB, "SELECT size, created_at FROM media WHERE id = ?", id(c));
+  if (!known) throw notFound("Picture not found");
+  const etag = `"m${id(c)}-${known.size}-${known.created_at.replace(/\D/g, "")}"`;
+  if (c.req.header("if-none-match") === etag) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "private, no-cache" } });
   const row = await first<{ mime: string; data: ArrayBuffer }>(c.env.DB, "SELECT mime, data FROM media WHERE id = ?", id(c));
   if (!row || !MAGIC[row.mime]) throw notFound("Picture not found");
   const headers: Record<string, string> = {
@@ -445,8 +473,8 @@ gameApp.delete("/api/snapshots/:id", async (c) => {
   return c.json({ ok: true });
 });
 gameApp.get("/api/export", async (c) => {
-  const json = await exportJson(c.env.DB);
-  c.header("Content-Disposition", `attachment; filename="ap-life-quest-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+  const [json, ctx] = [await exportJson(c.env.DB), await loadCtx(c.env.DB)];
+  c.header("Content-Disposition", `attachment; filename="ap-life-quest-backup-${ctx.today}.json"`);
   c.header("Content-Type", "application/json; charset=utf-8");
   return c.body(json);
 });
@@ -478,6 +506,11 @@ gameApp.post("/api/reset/factory", async (c) => {
     pet_color: s.pet_color,
     pet_species: s.pet_species,
     pet_eyes: s.pet_eyes,
+    // how the app talks and sounds is about you, not the game
+    lang: s.lang,
+    sound: s.sound,
+    music: s.music,
+    music_volume: s.music_volume,
   };
   await factoryReset(c.env.DB, keep, { notes: !!b.notes });
   return c.json({ ok: true, fx: [{ t: "toast", msg: `Factory reset complete${b.notes ? "" : " (your notebook was kept)"}. A save point was made first.`, emoji: "💥" }] });

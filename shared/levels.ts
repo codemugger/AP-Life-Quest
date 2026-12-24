@@ -1,5 +1,6 @@
 // XP curve, titles and pet evolution — shared by the Worker and the UI.
 // Names are marked with N() and shown with t(name) (the Worker keeps them in English).
+import type { FestivalId } from "./festive";
 import { N, t } from "./i18n";
 
 /** XP needed to go from `level` to `level + 1`. Lv1→2 = 100, then +50 per level. */
@@ -55,16 +56,17 @@ export function petStage(level: number) {
 }
 
 // ---------------------------------------------------------------------------
-// Cosmetics: hats, face accessories and camp scenes.
-// unlock: 0 = free, a number = reached at that level, "chest" = only from loot chests.
-// (Chests can also drop level-locked ones early.)
+// Cosmetics: hats, face accessories, outfits and camp scenes.
+// unlock: 0 = free, a number = reached at that level, "chest" = only from loot chests, or a festival:
+// only in season, and yours for good after a busy week (shared/festive.ts).
+// (Chests can also drop level-locked ones early, but never festive ones.)
 // ---------------------------------------------------------------------------
-export type Slot = "hat" | "face" | "scene";
+export type Slot = "hat" | "face" | "wear" | "scene";
 export interface Cosmetic {
   id: string;
   slot: Slot;
   name: string;
-  unlock: number | "chest";
+  unlock: number | "chest" | FestivalId;
 }
 
 export const COSMETICS: Cosmetic[] = [
@@ -76,8 +78,19 @@ export const COSMETICS: Cosmetic[] = [
   { id: "crown", slot: "hat", name: N("Royal Crown"), unlock: 40 },
   { id: "bow", slot: "hat", name: N("Big Bow"), unlock: "chest" },
   { id: "cap", slot: "hat", name: N("Coach Cap"), unlock: "chest" },
+  { id: "santa", slot: "hat", name: N("Santa Hat"), unlock: "xmas" },
+  { id: "lion", slot: "hat", name: N("Lion Dance Hat"), unlock: "cny" },
+  { id: "ndcap", slot: "hat", name: N("Red & White Cap"), unlock: "nday" },
   { id: "glasses", slot: "face", name: N("Round Glasses"), unlock: 0 },
   { id: "sunnies", slot: "face", name: N("Cool Shades"), unlock: "chest" },
+  { id: "scarf", slot: "wear", name: N("Red Scarf"), unlock: 14 },
+  { id: "cape", slot: "wear", name: N("Hero's Cape"), unlock: 22 },
+  { id: "backpack", slot: "wear", name: N("Tiny Backpack"), unlock: 38 },
+  { id: "starcape", slot: "wear", name: N("Starry Cape"), unlock: 48 },
+  { id: "wings", slot: "wear", name: N("Little Wings"), unlock: 55 },
+  { id: "xmasscarf", slot: "wear", name: N("Candy Cane Scarf"), unlock: "xmas" },
+  { id: "tang", slot: "wear", name: N("New Year Jacket"), unlock: "cny" },
+  { id: "ndtee", slot: "wear", name: N("National Day Tee"), unlock: "nday" },
   { id: "meadow", slot: "scene", name: N("Meadow Camp"), unlock: 0 },
   { id: "beach", slot: "scene", name: N("Sunny Beach"), unlock: 0 },
   { id: "city", slot: "scene", name: N("City Lights"), unlock: 8 },
@@ -93,11 +106,16 @@ export const LEVEL_HATS: Record<number, string> = Object.fromEntries(
   COSMETICS.filter((c) => typeof c.unlock === "number" && c.unlock > 0).map((c) => [c.unlock as number, c.id]),
 );
 
-export function isUnlocked(id: string, owned: string[], level: number) {
+/** `festival`: the one that's on today (festivalOn), so its items can be worn while it lasts. */
+export function isUnlocked(id: string, owned: string[], level: number, festival: FestivalId | null = null) {
   const c = COSMETICS.find((x) => x.id === id);
   if (!c) return false;
-  return c.unlock === 0 || owned.includes(id) || (typeof c.unlock === "number" && level >= c.unlock);
+  return c.unlock === 0 || owned.includes(id) || (typeof c.unlock === "number" ? level >= c.unlock : c.unlock === festival);
 }
+
+/** The hat and outfit of a festival. */
+export const festiveItems = (id: FestivalId) => COSMETICS.filter((c) => c.unlock === id);
+export const isFestive = (c: Cosmetic): c is Cosmetic & { unlock: FestivalId } => typeof c.unlock === "string" && c.unlock !== "chest";
 
 /** Pets: each evolves through 5 forms (egg + 4, see STAGES), Pokémon-style, and has a natural colour. */
 export const SPECIES = [

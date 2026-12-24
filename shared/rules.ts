@@ -12,8 +12,12 @@ export interface Settings {
   pet_eyes: string;
   hat: string | null;
   face: string | null;
+  wear: string | null; // outfit: scarf, cape, backpack, wings, festive ones
   scene: string;
-  hats: string[]; // cosmetics unlocked early (chests); free and level ones are implicit
+  home: string; // the home in Camp (shared/homes.ts); "" = always the newest one you've reached
+  extras_off: string[]; // Camp extras you've switched off
+  sky: "clock" | "mode"; // Camp sky: the real time of day, or matching light and dark mode
+  hats: string[]; // cosmetics unlocked early (chests) or kept for good; free and level ones are implicit
   height_m: number;
   birthday: string | null; // "MM-DD"
   timezone: string;
@@ -41,6 +45,8 @@ export interface Settings {
   push_notes: boolean; // note reminders on the phone
   push_details: boolean; // show to-do and note names in notifications
   sound: boolean;
+  music: boolean; // background music (shared/music.ts)
+  music_volume: number; // 0–100
   theme: "auto" | "day" | "night" | "schedule";
   dark_from: string; // theme "schedule": dark from this time…
   dark_until: string; // …until this time (light from then on)
@@ -64,7 +70,11 @@ export const DEFAULT_SETTINGS: Settings = {
   pet_eyes: "dot",
   hat: null,
   face: null,
+  wear: null,
   scene: "meadow",
+  home: "",
+  extras_off: [],
+  sky: "clock",
   hats: [],
   height_m: 1.62,
   birthday: null,
@@ -93,6 +103,8 @@ export const DEFAULT_SETTINGS: Settings = {
   push_notes: true,
   push_details: true,
   sound: true,
+  music: true,
+  music_volume: 40,
   theme: "auto",
   dark_from: "20:00",
   dark_until: "07:00",

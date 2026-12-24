@@ -11,7 +11,7 @@ export function FontPicker() {
   const set = (patch: Record<string, unknown>) => act("settings", patch, "PUT").catch(() => {});
   return (
     <>
-      <Field label={t("Font")} help={t(current.blurb)}>
+      <Field group label={t("Font")} help={t(current.blurb)}>
         <div className="font-grid">
           {FONTS.map((f) => {
             const on = f.id === current.id;

@@ -1,9 +1,11 @@
 // Game state store: loads/refreshes state, runs actions and hands their effects to the FX layer.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DEFAULT_SETTINGS } from "../shared/rules";
 import type { Fx, GameState } from "../shared/types";
 import { api, ApiError, g, getCharacter, readCache, writeCache } from "./api";
 import { useFx } from "./fx";
 import { localizeState, t, useLang } from "./i18n";
+import { setMusic } from "./music";
 import { setSoundEnabled } from "./sound";
 
 interface Store {
@@ -19,10 +21,35 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null);
 
+function applyAudio(s: GameState["settings"]) {
+  setSoundEnabled(s.sound);
+  // (a save from before v2.12, kept on this device, has no music settings yet)
+  setMusic(s.music ?? DEFAULT_SETTINGS.music, s.music_volume ?? DEFAULT_SETTINGS.music_volume);
+}
+
 export function useGame() {
   const s = useContext(Ctx);
   if (!s) throw new Error("useGame outside GameProvider");
   return s;
+}
+
+/**
+ * Something the game state doesn't carry (the garden, life skills, postcards), read from the server. It's
+ * read again whenever the state changes, and the last answer stays on screen meanwhile.
+ */
+export function useServer<T>(path: string): { data: T | null; error: string } {
+  const { state } = useGame();
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    api<T>(g(path)).then(
+      (d) => live && (setData(d), setError("")),
+      (e) => live && setError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => void (live = false);
+  }, [path, state]);
+  return { data, error };
 }
 
 export function GameProvider({ children, onLoggedOut }: { children: (loading: boolean) => ReactNode; onLoggedOut: () => void }) {
@@ -75,7 +102,7 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
       }
       const s = await api<GameState>(g("state"));
       setState(s);
-      setSoundEnabled(s.settings.sound);
+      applyAudio(s.settings);
       setError(null);
       if (reports.length) fx.play(reports, localizeState(s));
     } catch (e) {
@@ -97,7 +124,8 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [load]);
 
-  // keep logDate valid as days roll over
+  // Keep logDate valid as days roll over. While yesterday is still open (grace hours) the app stays on it,
+  // so you can finish logging it. That's on purpose: don't jump to the new day.
   useEffect(() => {
     if (state && !state.editable.includes(logDate)) setLogDate(state.today);
   }, [state, logDate]);
@@ -106,7 +134,7 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
     try {
       const s = await api<GameState>(g("state"));
       setState(s);
-      setSoundEnabled(s.settings.sound);
+      applyAudio(s.settings);
     } catch (e) {
       handleErr(e);
     }
@@ -119,7 +147,7 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
         const r = await api<{ fx?: Fx[]; data?: unknown }>(g(path), { method: method ?? "POST", body: body ?? {} });
         const s = await api<GameState>(g("state"));
         setState(s);
-        setSoundEnabled(s.settings.sound);
+        applyAudio(s.settings);
         if (r.fx?.length) fx.play(r.fx, localizeState(s));
         return r.data;
       } catch (e) {

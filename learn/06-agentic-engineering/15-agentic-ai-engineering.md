@@ -73,7 +73,7 @@ You can only delegate what you can check. In this repo:
 | `npm run typecheck` | Wrong types, missing fields, renamed functions | Every agent change runs through it first |
 | Unit tests (vitest) | Logic errors in pure code | `tests/petchat.test.ts` proves 4D/TOTO picks are in range and unbiased |
 | **Contract test** `tests/i18n.test.ts` | Any screen text without a Chinese translation, mismatched `{slots}` | Let **7 agents translate ~2,000 strings in parallel**: none could finish until the test passed |
-| e2e API suite (≈230 checks) | Broken behaviour across the whole API | Runs on a fresh scratch database every time |
+| e2e API suite (297 checks) | Broken behaviour across the whole API | Runs on a fresh scratch database every time |
 | Visual sweep ([.claude/tools/ui-sweep.cjs](../../.claude/tools/ui-sweep.cjs)) | Overflow, leftover English, console errors | Found Chinese headings rendering too small, which no unit test could see |
 
 The i18n test is the key idea: **turn a fuzzy requirement into a mechanical check, and parallel work becomes safe.** It's the same move as an eval for an LLM feature (lesson 16).

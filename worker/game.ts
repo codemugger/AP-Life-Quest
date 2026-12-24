@@ -1,17 +1,21 @@
 // Core game engine: context, rewards, quests, trackers and the nightly "close the day" pass.
 import { addDays, closedThrough, closesAt, daysBetween, gameDate, isDate, isDue, weekday, weekStart } from "../shared/dates";
-import { LEVEL_HATS, levelInfo, titleFor, type Rarity } from "../shared/levels";
+import { festivalOn } from "../shared/festive";
+import { gradeDay } from "../shared/garden";
+import { COSMETICS, isFestive, isUnlocked, LEVEL_HATS, levelInfo, titleFor, type Rarity } from "../shared/levels";
 import { drainHp, OVERDUE_DAYS, priorityOf, todoPay } from "../shared/priority";
 import { nextOccurrence, parseRepeat, questDue } from "../shared/schedule";
 import { bandsOf } from "../shared/emaplan";
 import { isLang } from "../shared/i18n";
 import { DEFAULT_SETTINGS, streakMultiplier, type Settings } from "../shared/rules";
 import { unitPrice } from "../shared/pricing";
+import { WELCOME_AFTER, WELCOME_BONUS, WELCOME_QUESTS } from "../shared/welcome";
 import type { Fx } from "../shared/types";
 import { bad, clamp, first, all, hashFloat, HttpError, notFound, one, rand, rows, stmt } from "./db";
 import { seedAll } from "./seeding";
 import { evalAchievements } from "./achievements";
 import { checkGoals } from "./progress";
+import { finishedBetween, finishedOn, keepFestive, noteSkill, postcardStmt } from "./world";
 
 export interface PlayerRow {
   hp: number;
@@ -24,6 +28,9 @@ export interface PlayerRow {
   rewarded_level: number;
   promise_streak: number;
   best_promise_streak: number;
+  /** days in a row closed with nothing done, and quests left that pay the welcome-back bonus */
+  idle_days: number;
+  welcome_left: number;
 }
 
 export interface Ctx {
@@ -59,6 +66,8 @@ export interface QuestRow {
   repeat_rule: string | null;
   active: number;
   created_at: string;
+  repeat_of?: number | null;
+  area: string;
 }
 
 export interface ShopRow {
@@ -91,6 +100,7 @@ export function parseSettings(list: { key: string; value: string }[]): Settings 
     }
   }
   if (!Array.isArray(s.hats)) s.hats = [];
+  if (!Array.isArray(s.extras_off)) s.extras_off = [];
   s.ema_bands = bandsOf(s.ema_bands);
   if (!isLang(s.lang)) s.lang = "en";
   // Never let a bad value (e.g. from an imported backup) brick the app.
@@ -128,13 +138,21 @@ export async function loadCtx(db: D1Database, attempt = 0): Promise<Ctx> {
   const s = parseSettings(rows(sRes));
   const now = new Date();
   const season = one<{ id: number; started_at: string }>(seasonRes);
+  const today = gameDate(now, s.timezone, s.day_start_hour);
+  // a festival's hat or outfit goes back in the box when it's over, unless you've kept it
+  // (the choice stays saved, so it's on again next year)
+  const festival = festivalOn(today)?.id ?? null;
+  for (const slot of ["hat", "wear"] as const) {
+    const c = COSMETICS.find((x) => x.id === s[slot]);
+    if (c && isFestive(c) && !isUnlocked(c.id, s.hats, 1, festival)) s[slot] = null;
+  }
   return {
     db,
     s,
     season: s.current_season,
     seasonStart: season?.started_at ?? "0000-00-00",
     now,
-    today: gameDate(now, s.timezone, s.day_start_hour),
+    today,
     closed: closedThrough(now, s.timezone, s.day_start_hour, s.grace_hours),
     player: one<PlayerRow>(pRes)!,
     fx: [],
@@ -155,7 +173,7 @@ export function playerStmt(ctx: Ctx) {
   return stmt(
     ctx.db,
     `UPDATE player SET hp=?, fainted=?, revive_progress=?, streak=?, best_streak=?, last_processed=?, fast_started_at=?, rewarded_level=?,
-       promise_streak=?, best_promise_streak=? WHERE id = 1`,
+       promise_streak=?, best_promise_streak=?, idle_days=?, welcome_left=? WHERE id = 1`,
     p.hp,
     p.fainted,
     p.revive_progress,
@@ -166,6 +184,8 @@ export function playerStmt(ctx: Ctx) {
     p.rewarded_level,
     p.promise_streak ?? 0,
     p.best_promise_streak ?? 0,
+    p.idle_days ?? 0,
+    p.welcome_left ?? 0,
   );
 }
 
@@ -315,6 +335,8 @@ export async function completeQuest(ctx: Ctx, id: number, opts: { date?: string;
       }>();
   if (!claim) throw new HttpError(409, "Already done");
   let ledgerId: number;
+  let welcome = false;
+  let paidXp = 0;
   try {
     if (q.polarity < 0) {
       ledgerId = await award(ctx, {
@@ -333,16 +355,24 @@ export async function completeQuest(ctx: Ctx, id: number, opts: { date?: string;
       // to-dos: late = half pay; important ones finished early get a bonus
       const pay = q.type === "todo" ? todoPay(q.priority, q.due_date, date) : { mult: 1, tag: "" };
       // Big 3: a promised to-do pays extra if it's done before its day closes (grace hours included)
+      // (what counts is doing it, even when it's ticked for yesterday)
       const kept =
         q.type === "todo" &&
-        !!(await first(ctx.db, "SELECT 1 AS x FROM promises WHERE quest_id = ? AND season_id = ? AND date > ? AND date <= ?", q.id, ctx.season, ctx.closed, date));
+        !!(await first(ctx.db, "SELECT 1 AS x FROM promises WHERE quest_id = ? AND season_id = ? AND date > ? AND date <= ?", q.id, ctx.season, ctx.closed, ctx.today));
       const bonus = kept ? 1 + ctx.s.promise_bonus : 1;
       if (kept) pay.tag += " · 🎯 promise kept";
+      // back after days away: the first few quests pay extra XP
+      welcome = p.welcome_left > 0 && q.xp > 0;
+      if (welcome) {
+        p.welcome_left--;
+        pay.tag += " · 👋 welcome back";
+      }
+      paidXp = Math.round(q.xp * qty * Math.min(1, pay.mult) * bonus * (welcome ? 1 + WELCOME_BONUS : 1));
       const ap = Math.round(q.ap * qty * mult * pay.mult * bonus * (crit ? ctx.s.crit_mult : 1));
       ledgerId = await award(ctx, {
         kind: "earn",
         ap,
-        xp: Math.round(q.xp * qty * Math.min(1, pay.mult) * bonus),
+        xp: paidXp,
         hp: q.type === "habit" ? 0 : ctx.s.complete_heal,
         source: "quest",
         ref_id: q.id,
@@ -370,7 +400,11 @@ export async function completeQuest(ctx: Ctx, id: number, opts: { date?: string;
     await stmt(ctx.db, "DELETE FROM quest_log WHERE id = ?", claim.id).run();
     throw e;
   }
-  await stmt(ctx.db, "UPDATE quest_log SET ledger_id = ? WHERE id = ?", ledgerId, claim.id).run();
+  await stmt(ctx.db, "UPDATE quest_log SET ledger_id = ?, area = ?, welcome = ? WHERE id = ?", ledgerId, q.area, welcome ? 1 : 0, claim.id).run();
+  if (q.polarity >= 0) {
+    await noteSkill(ctx, q.area, paidXp);
+    await keepFestive(ctx, date);
+  }
   if (q.type === "todo") await spawnNextTodo(ctx, q, date);
 }
 
@@ -417,7 +451,6 @@ export async function uncompleteQuest(ctx: Ctx, id: number, date?: string) {
     // un-finishing a repeating to-do takes back the next occurrence it created (if untouched)
     stmt(ctx.db, "DELETE FROM quests WHERE repeat_of = ? AND type = 'todo' AND id NOT IN (SELECT quest_id FROM quest_log)", id),
   ]);
-  if (ctx.player.fainted && ctx.player.revive_progress > 0) ctx.player.revive_progress--;
 }
 
 export async function voidLedger(ctx: Ctx, id: number, opts: { silent?: boolean; crossSeason?: boolean } = {}) {
@@ -429,24 +462,30 @@ export async function voidLedger(ctx: Ctx, id: number, opts: { silent?: boolean;
   if (!row || (row.season_id !== ctx.season && !opts.crossSeason)) throw notFound("Ledger entry not found");
   if (row.voided) throw new HttpError(409, "Already voided");
   const here = row.season_id === ctx.season; // entries from an archived season don't touch the live player
+  // undoing a quest that used up a welcome-back bonus gives that one back
+  const welcome = here && row.source === "quest" && !!(await first(ctx.db, "SELECT 1 AS x FROM quest_log WHERE ledger_id = ? AND welcome = 1", id));
   const batch = [stmt(ctx.db, "UPDATE ledger SET voided = 1 WHERE id = ?", id)];
   if (row.source === "quest") batch.push(stmt(ctx.db, "DELETE FROM quest_log WHERE ledger_id = ?", id));
   if (row.source === "shop") {
     const p = await first<{ id: number; item_id: number | null; qty: number }>(ctx.db, "SELECT id, item_id, qty FROM purchases WHERE ledger_id = ?", id);
     if (p) {
       if (p.item_id !== null && here) {
-        const inv = await first<{ left: number; linked: number }>(
+        const inv = await first<{ left: number; linked: number; effect: string | null }>(
           ctx.db,
           `SELECT (SELECT COALESCE(SUM(qty),0) FROM purchases WHERE item_id = ? AND season_id = ?)
                 - (SELECT COALESCE(SUM(qty),0) FROM item_uses WHERE item_id = ? AND season_id = ?) AS left,
-                  (SELECT COALESCE(SUM(qty),0) FROM item_uses WHERE purchase_id = ?) AS linked`,
+                  (SELECT COALESCE(SUM(qty),0) FROM item_uses WHERE purchase_id = ?) AS linked,
+                  (SELECT effect FROM shop_items WHERE id = ?) AS effect`,
           p.item_id,
           ctx.season,
           p.item_id,
           ctx.season,
           p.id,
+          p.item_id,
         );
-        if (inv && inv.left - p.qty + inv.linked < -1e-9)
+        // a potion already drunk or a rest day already taken did its work, so it can't go back to the shop
+        const worked = !!inv && inv.linked > 0 && (inv.effect === "rest_day" || !!inv.effect?.startsWith("heal:"));
+        if (inv && (worked || inv.left - p.qty + inv.linked < -1e-9))
           throw bad("You've already used what you bought, so it can't be refunded. Use ± Adjust in the Log instead.");
       }
       batch.push(
@@ -458,6 +497,8 @@ export async function voidLedger(ctx: Ctx, id: number, opts: { silent?: boolean;
   }
   const pl = ctx.player;
   if (here && row.hp) pl.hp = clamp(pl.hp - row.hp, 0, ctx.s.max_hp);
+  if (welcome) pl.welcome_left = Math.min(WELCOME_QUESTS, pl.welcome_left + 1);
+  if (here && row.source === "quest" && row.kind === "earn" && pl.fainted && pl.revive_progress > 0) pl.revive_progress--;
   if (here && row.kind === "faint") {
     pl.fainted = 0;
     pl.revive_progress = 0;
@@ -466,8 +507,8 @@ export async function voidLedger(ctx: Ctx, id: number, opts: { silent?: boolean;
   }
   await ctx.db.batch(batch);
   if (here && row.ap) ctx.fx.push({ t: "ap", v: -row.ap });
-  // Undoing the thing that knocked you out also undoes the faint.
-  if (here && row.kind !== "faint" && pl.fainted && pl.hp > 0) {
+  // Undoing the thing that knocked you out also undoes the faint (only something that cost HP can be that thing).
+  if (here && row.kind !== "faint" && row.hp < 0 && pl.fainted && pl.hp > 0) {
     const f = await first<{ id: number }>(
       ctx.db,
       "SELECT id FROM ledger WHERE season_id = ? AND kind = 'faint' AND voided = 0 AND id > ? ORDER BY id DESC LIMIT 1",
@@ -619,6 +660,8 @@ async function syncMetricQuests(ctx: Ctx, m: MetricRow, date: string, val: numbe
   );
   for (const q of qs) {
     if (q.type === "daily" && !questDue(q, date)) continue;
+    // the next round of a repeating to-do waits for its day (or every new value would tick another one)
+    if (q.type === "todo" && q.repeat_of && q.due_date && q.due_date > date) continue;
     const th = q.metric_value ?? m.target;
     const op = q.metric_op || "logged";
     const ok =
@@ -626,7 +669,8 @@ async function syncMetricQuests(ctx: Ctx, m: MetricRow, date: string, val: numbe
       (op === "logged" || (th !== null && ((op === "<=" && val <= th) || (op === ">=" && val >= th))));
     const log = logs.find((l) => l.quest_id === q.id && (q.type === "todo" || l.date === date));
     if (ok && !log) await completeQuest(ctx, q.id, { date, auto: true });
-    else if (!ok && log?.auto && log.date > ctx.closed) await uncompleteQuest(ctx, q.id, log.date);
+    // only the day that ticked it can untick it
+    else if (!ok && log?.auto && log.date === date) await uncompleteQuest(ctx, q.id, log.date);
   }
 }
 
@@ -729,16 +773,44 @@ export async function processDays(ctx: Ctx, maxDays = 3) {
     }
     n++;
   }
+  const left = Math.max(0, daysBetween(ctx.player.last_processed!, ctx.closed));
+  if (!left) await welcomeEarly(ctx);
   await maybeFaint(ctx);
   await savePlayer(ctx);
-  return Math.max(0, daysBetween(ctx.player.last_processed!, ctx.closed));
+  return left;
+}
+
+/** Back after days with nothing done: the next few quests pay extra XP. */
+function welcomeBack(ctx: Ctx) {
+  ctx.player.welcome_left = WELCOME_QUESTS;
+  ctx.fx.push({ t: "toast", msg: `Welcome back! Your next ${WELCOME_QUESTS} quests pay ${Math.round(WELCOME_BONUS * 100)}% more XP`, emoji: "👋" });
+}
+
+/**
+ * The last day away is often still open when you return (grace hours). Count it now, so the bonus is
+ * there for your first quest and not only once that day closes. `idle_days` then stands at the mark,
+ * so closing the day can't hand out a second one.
+ */
+async function welcomeEarly(ctx: Ctx) {
+  const p = ctx.player;
+  const from = addDays(ctx.closed, 1) > ctx.seasonStart ? addDays(ctx.closed, 1) : ctx.seasonStart.slice(0, 10);
+  const open = daysBetween(from, ctx.today);
+  if (open < 1 || p.idle_days >= WELCOME_AFTER || p.idle_days + open < WELCOME_AFTER) return;
+  const to = addDays(ctx.today, -1);
+  const [doneR, restR] = await ctx.db.batch([
+    finishedBetween(ctx.db, from, to),
+    stmt(ctx.db, "SELECT COUNT(*) AS c FROM rest_days WHERE date BETWEEN ? AND ?", from, to),
+  ]);
+  if (one<{ c: number }>(doneR)!.c > 0 || p.idle_days + open - one<{ c: number }>(restR)!.c < WELCOME_AFTER) return;
+  p.idle_days = WELCOME_AFTER;
+  welcomeBack(ctx);
 }
 
 async function processDay(ctx: Ctx, d: string) {
   const db = ctx.db;
   const ws = weekStart(d);
   const sunday = weekday(d) === 6;
-  const [restR, dailyR, doneR, weeklyR, obR, sprintR, shieldR, todoR, promR] = await db.batch([
+  const [restR, dailyR, doneR, weeklyR, obR, sprintR, shieldR, todoR, promR, anyR] = await db.batch([
     stmt(db, "SELECT date FROM rest_days WHERE date = ?", d),
     stmt(db, "SELECT id, title, emoji, hp_penalty, days, repeat_rule FROM quests WHERE type = 'daily' AND active = 1 AND created_at <= ?", d),
     stmt(db, "SELECT DISTINCT quest_id FROM quest_log WHERE date = ?", d),
@@ -781,16 +853,18 @@ async function processDay(ctx: Ctx, d: string) {
       d,
     ),
     // Big 3: what was promised for this day, and whether it got done before the day closed
-    // (that day, or the next morning within the grace hours)
+    // (that day, or the next morning within the grace hours; ticking it for another open day counts too,
+    // and a to-do that was already done can't be promised)
     stmt(
       db,
       `SELECT p.title, p.emoji,
-         EXISTS (SELECT 1 FROM quest_log l WHERE l.quest_id = p.quest_id AND l.date >= p.date AND l.created_at <= ?) AS kept
+         EXISTS (SELECT 1 FROM quest_log l WHERE l.quest_id = p.quest_id AND l.created_at <= ?) AS kept
        FROM promises p WHERE p.date = ? AND p.season_id = ?`,
       new Date(closesAt(d, ctx.s.timezone, ctx.s.day_start_hour, ctx.s.grace_hours)).toISOString().slice(0, 19).replace("T", " "),
       d,
       ctx.season,
     ),
+    finishedOn(db, d),
   ]);
 
   const p = ctx.player;
@@ -923,6 +997,20 @@ async function processDay(ctx: Ctx, d: string) {
       }
     }
   }
+
+  // The garden's tile for the day; and after days with nothing done, a welcome-back bonus waits
+  // (rest days don't count as days away, but they don't end them either).
+  const any = one<{ c: number }>(anyR)!.c;
+  const grade = gradeDay({ rest, any, due: due.length, done: due.length - missed.length, promised: proms.length, kept: promises?.kept ?? 0 });
+  batch.push(stmt(db, "INSERT OR REPLACE INTO garden (date, grade) VALUES (?,?)", d, grade));
+  if (any > 0) p.idle_days = 0;
+  else if (!rest && d >= ctx.seasonStart) {
+    p.idle_days = (p.idle_days ?? 0) + 1;
+    if (p.idle_days === WELCOME_AFTER) welcomeBack(ctx); // once per time away: later idle days don't refill it
+  }
+  // A good week: the pet spent this Sunday out, and sends a postcard.
+  const card = sunday ? await postcardStmt(ctx, d, grade) : null;
+  if (card) batch.push(card);
 
   // Auto-bill unresolved calorie court cases at full price (no vouchers).
   const billed: string[] = [];

@@ -1,15 +1,16 @@
 // Settings: profile, look & sound, game rules, save points/backups, resets, security, about.
 import { useEffect, useRef, useState } from "react";
-import { addDays, prettyDate } from "../../shared/dates";
+import { addDays, monthDay, prettyDate } from "../../shared/dates";
 import { DEFAULT_SETTINGS, type Settings as S } from "../../shared/rules";
 import { api, download, g } from "../api";
 import { useFx } from "../fx";
 import { useGame } from "../store";
-import { Bar, Field, HelpLink, Modal, Panel } from "../components/ui";
+import { Bar, Field, HelpLink, Modal, Panel, TimeInput, useSolo } from "../components/ui";
 import { PhoneReminders } from "../components/Reminders";
 import { FontPicker } from "../components/FontPicker";
 import { LanguagePicker } from "../components/LanguagePicker";
 import { LookPicker } from "../components/LookPicker";
+import { nextSong, setMusic, useNowPlaying } from "../music";
 import { darkScheduled } from "../../shared/themes";
 import { locale, N, t, trServer, tx } from "../i18n";
 import { fmt } from "../util";
@@ -47,12 +48,38 @@ const RULES: { k: keyof S; label: string; help: string; step?: string }[] = [
   { k: "promise_hp", label: N("HP per broken promise"), help: N("Lost when the day closes (after the grace hours)") },
 ];
 
+// What's in the boxes. Numbers stay text while you type (a half-typed "0." isn't a number yet).
+const profileOf = (s: S) => ({ player_name: s.player_name, pet_name: s.pet_name, height_m: String(s.height_m), birthday: s.birthday ?? "", timezone: s.timezone });
+const rulesOf = (s: S): Record<string, string> => Object.fromEntries(RULES.map((r) => [r.k, String(s[r.k])]));
+
 export default function Settings() {
   const { state, act } = useGame();
+  const fx = useFx();
   const s = state.settings;
-  const [prof, setProf] = useState({ player_name: s.player_name, pet_name: s.pet_name, height_m: s.height_m, birthday: s.birthday ?? "", timezone: s.timezone });
-  const [rules, setRules] = useState<Record<string, number>>(() => Object.fromEntries(RULES.map((r) => [r.k, s[r.k] as number])));
+  const [prof, setProf] = useState(() => profileOf(s));
+  const [rules, setRules] = useState(() => rulesOf(s));
   const [reset, setReset] = useState<null | "season" | "factory">(null);
+  // when the saved values change (saved, or a save point, backup or reset came in), show those
+  const savedProfile = JSON.stringify(profileOf(s));
+  const savedRules = JSON.stringify(rulesOf(s));
+  useEffect(() => setProf(JSON.parse(savedProfile)), [savedProfile]);
+  useEffect(() => setRules(JSON.parse(savedRules)), [savedRules]);
+
+  const saveProfile = () => {
+    const birthday = prof.birthday.trim() ? monthDay(prof.birthday) : "";
+    if (birthday === null) return fx.error(t("A birthday looks like 03-27: the month, then the day"));
+    const height = prof.height_m.trim() ? Number(prof.height_m) : s.height_m;
+    act("settings", { ...prof, height_m: height, birthday: birthday || null }, "PUT")
+      .then(() => setProf((p) => ({ ...p, height_m: String(height), birthday })))
+      .catch(() => {});
+  };
+  const saveRules = () => {
+    // (an emptied box keeps its saved value)
+    const next = Object.fromEntries(RULES.map((r) => [r.k, rules[r.k].trim() ? Number(rules[r.k]) : (s[r.k] as number)]));
+    act("settings", next, "PUT")
+      .then(() => setRules(Object.fromEntries(RULES.map((r) => [r.k, String(next[r.k])]))))
+      .catch(() => {});
+  };
 
   return (
     <>
@@ -68,7 +95,7 @@ export default function Settings() {
             <input className="input" value={prof.pet_name} onChange={(e) => setProf({ ...prof, pet_name: e.target.value })} />
           </Field>
           <Field label={t("Height (m)")} help={t("Used for BMI")}>
-            <input className="input" type="number" step="0.01" inputMode="decimal" value={prof.height_m} onChange={(e) => setProf({ ...prof, height_m: Number(e.target.value) })} />
+            <input className="input" type="number" step="0.01" inputMode="decimal" value={prof.height_m} onChange={(e) => setProf({ ...prof, height_m: e.target.value })} />
           </Field>
           <Field label={t("Birthday (MM-DD)")} help={t("Unlocks birthday voucher rules")}>
             <input className="input" placeholder={t("e.g. 03-27")} value={prof.birthday} onChange={(e) => setProf({ ...prof, birthday: e.target.value })} />
@@ -76,7 +103,7 @@ export default function Settings() {
           <Field label={t("Timezone")}>
             <input className="input" value={prof.timezone} onChange={(e) => setProf({ ...prof, timezone: e.target.value })} />
           </Field>
-          <button className="btn good" onClick={() => act("settings", { ...prof, birthday: /^\d{2}-\d{2}$/.test(prof.birthday) ? prof.birthday : null }, "PUT").catch(() => {})}>
+          <button className="btn good" onClick={saveProfile}>
             {t("Save profile")}
           </button>
         </Panel>
@@ -98,6 +125,7 @@ export default function Settings() {
             <input type="checkbox" checked={s.sound} onChange={(e) => act("settings", { sound: e.target.checked }, "PUT").catch(() => {})} />
             {t("8-bit sound effects")}
           </label>
+          <MusicSettings />
           <p className="small ink2">{t("Tip: 🎀 Wardrobe on the Camp scene changes hats, colours and scenes.")}</p>
         </Panel>
 
@@ -110,15 +138,15 @@ export default function Settings() {
           <div className="grid3">
             {RULES.map((r) => (
               <Field key={r.k} label={t(r.label)} help={r.help ? t(r.help) : undefined}>
-                <input className="input" type="number" step={r.step ?? "1"} inputMode="decimal" value={rules[r.k]} onChange={(e) => setRules({ ...rules, [r.k]: Number(e.target.value) })} />
+                <input className="input" type="number" step={r.step ?? "1"} inputMode="decimal" value={rules[r.k]} onChange={(e) => setRules({ ...rules, [r.k]: e.target.value })} />
               </Field>
             ))}
           </div>
           <div className="row">
-            <button className="btn good" onClick={() => act("settings", rules, "PUT").catch(() => {})}>
+            <button className="btn good" onClick={saveRules}>
               {t("Save rules")}
             </button>
-            <button className="btn" onClick={() => setRules(Object.fromEntries(RULES.map((r) => [r.k, DEFAULT_SETTINGS[r.k] as number])))}>
+            <button className="btn" onClick={() => setRules(rulesOf(DEFAULT_SETTINGS))}>
               {t("Restore defaults")}
             </button>
           </div>
@@ -160,8 +188,78 @@ export default function Settings() {
   );
 }
 
+/** Background music: on or off, how loud, and what's playing. */
+function MusicSettings() {
+  const { state, act } = useGame();
+  const s = state.settings;
+  const now = useNowPlaying();
+  const [vol, setVol] = useState(s.music_volume);
+  const slider = useRef<HTMLInputElement>(null);
+  useEffect(() => setVol(s.music_volume), [s.music_volume]);
+  // React's onChange fires all the way along the drag (you hear it move); the save waits for the release
+  useEffect(() => {
+    const el = slider.current;
+    if (!el) return;
+    const save = () => void act("settings", { music_volume: Number(el.value) }, "PUT").catch(() => {});
+    el.addEventListener("change", save);
+    return () => el.removeEventListener("change", save);
+  }, [act, s.music]);
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={s.music}
+          onChange={(e) => {
+            setMusic(e.target.checked, vol); // straight away, the save follows
+            act("settings", { music: e.target.checked }, "PUT").catch(() => setMusic(s.music, vol));
+          }}
+        />
+        {t("Background music")}
+      </label>
+      {s.music && (
+        <div className="music-box">
+          <label className="row small">
+            <span>{t("Volume")}</span>
+            <input
+              ref={slider}
+              className="range"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={vol}
+              onChange={(e) => {
+                setVol(Number(e.target.value));
+                setMusic(true, Number(e.target.value));
+              }}
+            />
+            <span className="num music-vol">{vol}%</span>
+          </label>
+          <div className="row between">
+            <span className="small ink2">
+              {now.title ? (
+                <>
+                  ♪ <span className="song-title">{now.title}</span>
+                </>
+              ) : now.unavailable ? (
+                t("The songs aren't on this server.")
+              ) : (
+                t("♪ Starts with your next tap")
+              )}
+            </span>
+            <button className="btn sm" onClick={nextSong} disabled={!now.title}>
+              {t("⏭ Next song")}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function SavePoints() {
-  const { act } = useGame();
+  const { state, act } = useGame();
   const fx = useFx();
   const [snaps, setSnaps] = useState<Snap[] | null>(null);
   const [label, setLabel] = useState("");
@@ -193,7 +291,7 @@ function SavePoints() {
         >
           {t("Save now")}
         </button>
-        <button className="btn" onClick={() => download(g("export"), `ap-life-quest-${new Date().toISOString().slice(0, 10)}.json`).catch((e) => fx.error(e.message))}>
+        <button className="btn" onClick={() => download(g("export"), `ap-life-quest-${state.today}.json`).catch((e) => fx.error(e.message))}>
           {t("⬇ Download backup")}
         </button>
         <button className="btn" onClick={() => file.current?.click()}>
@@ -417,6 +515,7 @@ function ResetModal({ kind, onClose }: { kind: "season" | "factory"; onClose: ()
   const [typed, setTyped] = useState("");
   const [name, setName] = useState("");
   const [notes, setNotes] = useState(false);
+  const solo = useSolo(); // (a double tap would start two seasons)
   const phrase = kind === "season" ? "NEW GAME" : "RESET EVERYTHING";
   return (
     <Modal
@@ -431,12 +530,11 @@ function ResetModal({ kind, onClose }: { kind: "season" | "factory"; onClose: ()
             className={`btn ${kind === "season" ? "gold" : "danger"}`}
             disabled={typed !== phrase}
             onClick={() =>
-              act(kind === "season" ? "reset/season" : "reset/factory", { confirm: typed, name, notes })
-                .then(() => {
-                  onClose();
-                  location.hash = "#/";
-                })
-                .catch(() => {})
+              void solo(async () => {
+                await act(kind === "season" ? "reset/season" : "reset/factory", { confirm: typed, name, notes });
+                onClose();
+                location.hash = "#/";
+              })
             }
           >
             {kind === "season" ? t("Begin new season") : t("Wipe & restart")}
@@ -513,7 +611,7 @@ function Security() {
 
 /** Light or dark by the clock, e.g. dark from 20:00 until 07:00. */
 function DarkSchedule() {
-  const { state, act, busy } = useGame();
+  const { state, act } = useGame();
   const s = state.settings;
   const set = (patch: Record<string, string>) => act("settings", patch, "PUT").catch(() => {});
   const dark = darkScheduled(s.dark_from, s.dark_until, new Date(), s.timezone);
@@ -522,11 +620,11 @@ function DarkSchedule() {
       <div className="row wrap" style={{ gap: 8 }}>
         <label className="row small" style={{ gap: 6 }}>
           {t("🌙 Dark from")}
-          <input className="input day-pick" type="time" value={s.dark_from} disabled={busy} onChange={(e) => e.target.value && set({ dark_from: e.target.value })} aria-label={t("Dark mode from")} />
+          <TimeInput value={s.dark_from} onSave={(v) => set({ dark_from: v })} label={t("Dark mode from")} />
         </label>
         <label className="row small" style={{ gap: 6 }}>
           {t("☀️ Light from")}
-          <input className="input day-pick" type="time" value={s.dark_until} disabled={busy} onChange={(e) => e.target.value && set({ dark_until: e.target.value })} aria-label={t("Light mode from")} />
+          <TimeInput value={s.dark_until} onSave={(v) => set({ dark_until: v })} label={t("Light mode from")} />
         </label>
       </div>
       <div className="tiny muted" style={{ marginTop: 6 }}>

@@ -1,17 +1,21 @@
 // Builds the full game state the UI renders from (one batched read).
 import { addDays, monthStart } from "../shared/dates";
+import { festiveWeek } from "../shared/festive";
 import { levelInfo, petStage, titleFor } from "../shared/levels";
+import { dailyStreak, STREAK_DAYS } from "../shared/schedule";
 import { checkRule, limitPeriodStart, parseRule, streakMultiplier, type RuleInputs } from "../shared/rules";
 import type { Achievement, GameState, Goal, LedgerRow, NoteRef, Sprint } from "../shared/types";
 import { rows, stmt } from "./db";
 import { progressFor, seasonStats } from "./achievements";
 import type { Ctx } from "./game";
 import { goalPct } from "./progress";
+import { festiveNow, finishedBetween } from "./world";
 
 export async function buildState(ctx: Ctx, version: string): Promise<GameState> {
   const db = ctx.db;
   const S = ctx.season;
   const t = ctx.today;
+  const festive = festiveWeek(t);
   const res = await db.batch([
     db.prepare("SELECT * FROM seasons ORDER BY id"), // 0
     db.prepare("SELECT * FROM quests ORDER BY sort, id"), // 1
@@ -57,7 +61,7 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
       monthStart(t),
       S,
     ), // 21
-    stmt(db, "SELECT date FROM rest_days WHERE date >= ?", addDays(t, -60)), // 22
+    stmt(db, "SELECT date FROM rest_days WHERE date >= ?", addDays(t, -STREAK_DAYS)), // 22
     db.prepare(
       `SELECT m.metric_key, m.value FROM metric_values m
        JOIN (SELECT metric_key AS k, MIN(date) AS d FROM metric_values GROUP BY metric_key) f ON m.metric_key = f.k AND m.date = f.d`,
@@ -70,6 +74,13 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
        ORDER BY pinned DESC, updated_at DESC LIMIT 300`,
     ), // 24
     stmt(db, "SELECT date, quest_id, title, emoji, made_at FROM promises WHERE date >= ? AND season_id = ? ORDER BY date, made_at", addDays(t, -1), S), // 25
+    stmt(
+      db,
+      `SELECT l.quest_id, l.date FROM quest_log l JOIN quests q ON q.id = l.quest_id
+       WHERE q.type = 'daily' AND q.active = 1 AND l.date >= ?`,
+      addDays(t, -STREAK_DAYS),
+    ), // 26
+    finishedBetween(db, festive?.from ?? t, festive?.to ?? t), // 27
   ]);
 
   const tot = res[21].results[0] as { ap: number; xp: number; today: number; month: number };
@@ -87,6 +98,17 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
     const r = checkRule(parseRule(v.rule), ruleIn);
     return { ...v, used, rule_ok: r.ok, rule_text: r.text };
   });
+
+  // Each daily's own 🔥 streak
+  const rest = new Set(rows<{ date: string }>(res[22]).map((r) => r.date));
+  const doneDays = new Map<number, Set<string>>();
+  for (const l of rows<{ quest_id: number; date: string }>(res[26])) {
+    if (!doneDays.has(l.quest_id)) doneDays.set(l.quest_id, new Set());
+    doneDays.get(l.quest_id)!.add(l.date);
+  }
+  const quests = rows<GameState["quests"][number]>(res[1]).map((q) =>
+    doneDays.has(q.id) ? { ...q, streak: dailyStreak(q, doneDays.get(q.id)!, rest, t, ctx.closed) } : q,
+  );
 
   // Inventory
   const inventory: Record<number, number> = {};
@@ -135,6 +157,7 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
       promise_streak: p.promise_streak ?? 0,
       best_promise_streak: p.best_promise_streak ?? 0,
       fast_started_at: p.fast_started_at,
+      welcome_left: p.welcome_left ?? 0,
       ap: tot.ap,
       xp: tot.xp,
       level: lv.level,
@@ -146,7 +169,7 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
       earned_today: tot.today,
       month_earned: tot.month,
     },
-    quests: rows(res[1]),
+    quests,
     log: rows(res[2]),
     metrics: rows(res[3]),
     values,
@@ -162,7 +185,7 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
     sprints,
     events: rows(res[19]),
     ledger: rows<LedgerRow>(res[20]),
-    rest_days: rows<{ date: string }>(res[22]).map((r) => r.date),
+    rest_days: [...rest],
     stats: {
       quests_done: stats.quests_done,
       perfect_days: stats.perfect_days,
@@ -175,5 +198,6 @@ export async function buildState(ctx: Ctx, version: string): Promise<GameState> 
     },
     notes: rows<NoteRef>(res[24]),
     promises: rows<GameState["promises"][number]>(res[25]),
+    festive: festiveNow(ctx, (res[27].results[0] as { c: number }).c),
   };
 }

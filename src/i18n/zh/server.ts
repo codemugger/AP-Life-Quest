@@ -169,6 +169,7 @@ const zh: Record<string, string> = {
 
   // ---- trackers and fasting (worker/game.ts) ----
   "Tracker not found": "找不到这个追踪项",
+  "Another tracker already uses that key": "已经有追踪项用了这个代号",
   "That number looks wrong": "这个数字看起来不对",
   "Nothing to import": "没有可导入的",
   "Up to {n} days at a time, please": "一次最多导入{n}天",
@@ -247,6 +248,7 @@ const zh: Record<string, string> = {
 
   // ---- goals, sprints, achievements (worker/progress.ts, worker/achievements.ts) ----
   "Goal not found": "找不到这个目标",
+  "Achievement not found": "找不到这个成就",
   "Goal complete: {title}": "目标达成：{title}",
   "“{title}” done again (its reward was already collected).": "「{title}」又完成了一次（奖励之前已经领过了）。",
   "Goal reopened. Its chest was already opened, so the reward stays.": "目标已重新开启。它的宝箱已经打开过，所以奖励保留。",
@@ -350,6 +352,14 @@ const zh: Record<string, string> = {
   "Site not found": "找不到这个网站",
   "That picture is too big for an icon": "这张图片太大，不能当图标",
   "Icons must be PNG, JPEG, WebP or GIF": "图标必须是 PNG、JPEG、WebP 或 GIF",
+
+  // ---- v3: welcome-back bonus, homes and festive items (worker/game.ts, worker/game/api.ts) ----
+  "{quest} · 👋 welcome back": "{quest} · 👋 欢迎回来",
+  "Welcome back! Your next {n} quests pay {pct}% more XP": "欢迎回来！你接下来的{n}个任务XP多{pct}%",
+  "{item} only comes out for {festival}": "{item}只在{festival}期间出现",
+  "Unknown home": "没有这个家",
+  "Unknown Camp extra": "没有这个营地装饰",
+  "The sky follows the clock or the light and dark mode": "天空只能跟着时钟或浅色和深色模式",
 };
 
 export default zh;

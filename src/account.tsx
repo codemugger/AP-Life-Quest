@@ -24,6 +24,7 @@ export interface CharacterSummary {
   eyes: string;
   hat: string | null;
   face: string | null;
+  wear?: string | null;
   ap: number;
   hp: number;
   streak: number;

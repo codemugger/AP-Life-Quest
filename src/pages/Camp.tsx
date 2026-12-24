@@ -10,6 +10,7 @@ import { IconOrEmoji, MediaImg } from "../components/Media";
 import { NoteView } from "../components/NoteView";
 import { HighwayStrip } from "../components/Highway";
 import { Big3Panel } from "../components/Big3";
+import { TrailStrip } from "../components/Trail";
 import { Bar, HelpLink, Modal, Panel, Seg } from "../components/ui";
 import { useFx } from "../fx";
 import { notesApi, parseDoc, reminderDue, reminderLabel } from "../notes";
@@ -64,6 +65,12 @@ export default function Camp() {
             </div>
             <Bar value={p.into} max={p.needed} label="XP" />
           </div>
+          {p.welcome_left > 0 && (
+            <div className="alert gold small" style={{ marginTop: 10 }}>
+              {tp(p.welcome_left, "👋 Welcome back! Your next quest pays 50% more XP.", "👋 Welcome back! Your next {n} quests pay 50% more XP.")}
+            </div>
+          )}
+          <TrailStrip />
           <div className="row between" style={{ marginTop: 12 }}>
             <span className="coin-count" style={{ fontSize: 14 }}>
               <Coin scale={3} /> {fmtAP(p.ap)} AP

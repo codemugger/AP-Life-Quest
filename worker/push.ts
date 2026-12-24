@@ -74,11 +74,12 @@ interface QuestBit {
 /** Today's open to-dos, dailies and promises (what a reminder talks about). */
 async function today(ctx: Ctx) {
   const d = ctx.today;
-  const [qR, lR, pR] = await ctx.db.batch([
+  const [qR, lR, pR, rR] = await ctx.db.batch([
     ctx.db.prepare("SELECT id, type, title, days, repeat_rule, due_date, priority, created_at FROM quests WHERE active = 1 AND type IN ('daily', 'todo')"),
     stmt(ctx.db, "SELECT l.quest_id, l.date FROM quest_log l JOIN quests q ON q.id = l.quest_id WHERE l.date = ? OR q.type = 'todo'", d),
     // promises whose day is still open (today's, and yesterday's during the grace hours)
     stmt(ctx.db, "SELECT quest_id, title, date FROM promises WHERE date > ? AND season_id = ?", ctx.closed, ctx.season),
+    stmt(ctx.db, "SELECT 1 AS x FROM rest_days WHERE date = ?", d),
   ]);
   const qs = rows<QuestBit>(qR);
   const logs = rows<{ quest_id: number; date: string }>(lR);
@@ -86,10 +87,11 @@ async function today(ctx: Ctx) {
   const doneEver = new Set(logs.map((l) => l.quest_id));
   const todos = qs.filter((q) => q.type === "todo" && !doneEver.has(q.id));
   const proms = rows<{ quest_id: number; title: string; date: string }>(pR);
-  // kept = ticked on its day or later (an open day can only be ticked before it closes)
-  const kept = (p: { quest_id: number; date: string }) => logs.some((l) => l.quest_id === p.quest_id && l.date >= p.date);
+  const kept = (p: { quest_id: number }) => doneEver.has(p.quest_id);
+  const rest = rR.results.length > 0; // a rest day has no penalties, so nothing is "left" to do
   return {
-    dailiesLeft: qs.filter((q) => q.type === "daily" && q.created_at <= d && questDue(q, d) && !doneToday.has(q.id)).length,
+    rest,
+    dailiesLeft: rest ? 0 : qs.filter((q) => q.type === "daily" && q.created_at <= d && questDue(q, d) && !doneToday.has(q.id)).length,
     open: todos.length,
     dueToday: todos.filter((q) => q.due_date === d).map((q) => q.title),
     late: todos.filter((q) => q.due_date && q.due_date < d && q.priority && q.priority !== "later").map((q) => q.title),
@@ -192,7 +194,7 @@ async function evening(ctx: Ctx): Promise<Omit<Reminder, "kind" | "ref"> | null>
   const lines: string[] = [];
   if (t.promisesLeft.length)
     lines.push(
-      (show ? w.leftList(w.names(t.promisesLeft)) : w.leftCount(t.promisesLeft.length)) + (ctx.s.promise_hp ? w.eachHp(ctx.s.promise_hp) : ""),
+      (show ? w.leftList(w.names(t.promisesLeft)) : w.leftCount(t.promisesLeft.length)) + (ctx.s.promise_hp && !t.rest ? w.eachHp(ctx.s.promise_hp) : ""),
     );
   if (t.dueToday.length) lines.push(show ? w.dueList(w.names(t.dueToday)) : w.dueCount(t.dueToday.length));
   if (t.dailiesLeft) lines.push(w.dailiesLeft(t.dailiesLeft));

@@ -1,4 +1,5 @@
 // Writes starter content into an empty character database (new character / factory reset).
+import { gameDate } from "../shared/dates";
 import { first, insertStmt, stmt } from "./db";
 import { SEED_NOTEBOOKS, seedSettings, templateContent, TEMPLATES, type TemplateContent } from "./seed";
 
@@ -34,7 +35,9 @@ export async function seedAll(db: D1Database, keep: Record<string, unknown> = {}
   if (!TEMPLATES[template] || (TEMPLATES[template].ownerOnly && !allowOwnerOnly && !content)) template = "starter";
   const tpl = content ?? templateContent(template);
   const settings: Record<string, unknown> = { ...seedSettings(), ...(tpl.settings ?? {}), ...keep, template, current_season: 1 };
-  const today = new Date().toISOString().slice(0, 10);
+  // Day one is the player's own game day. (The UTC date can be a day behind, and then the new
+  // character would be scored for a day before it existed.)
+  const today = gameDate(new Date(), String(settings.timezone), Number(settings.day_start_hour) || 0);
   const batch: D1PreparedStatement[] = [
     // Fails (and rolls back the whole batch) if this database was already seeded.
     stmt(db, "INSERT INTO settings (key, value) VALUES ('seeded_at', ?)", JSON.stringify(new Date().toISOString())),
@@ -43,7 +46,7 @@ export async function seedAll(db: D1Database, keep: Record<string, unknown> = {}
     stmt(db, "INSERT INTO player (id, hp) VALUES (1, ?)", (settings.max_hp as number) ?? 100),
     ...tpl.metrics.map((r) => insertStmt(db, "metrics", r)),
     db.prepare(QUICK_LOG_DEFAULTS),
-    ...tpl.quests.map((r) => insertStmt(db, "quests", r)),
+    ...tpl.quests.map((r) => insertStmt(db, "quests", { ...r, created_at: today })),
     ...tpl.shop.map((r) => insertStmt(db, "shop_items", r)),
     ...tpl.vouchers.map((r) => insertStmt(db, "vouchers", r)),
     ...tpl.achievements.map((r) => insertStmt(db, "achievements", r)),

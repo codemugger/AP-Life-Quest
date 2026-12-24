@@ -1,6 +1,6 @@
 // Shop, vouchers, inventory, calorie court and loot chests.
 import { addDays, monthStart } from "../shared/dates";
-import { COSMETICS, isUnlocked, levelInfo, type Rarity } from "../shared/levels";
+import { COSMETICS, isFestive, isUnlocked, levelInfo, type Rarity } from "../shared/levels";
 import { priceOf, unitPrice, voucherApplies } from "../shared/pricing";
 import { checkRule, limitPeriodStart, parseRule, type RuleInputs } from "../shared/rules";
 import { all, bad, first, HttpError, notFound, rand, randInt, run, stmt } from "./db";
@@ -87,7 +87,7 @@ export async function purchase(
 
   const price = priceOf(item, qty, voucher);
   const bal = (await totals(ctx)).ap;
-  if (price.total > bal) throw bad(`Not enough AP — need ${price.total}, you have ${bal}`);
+  if (price.total > 0 && price.total > bal) throw bad(`Not enough AP — need ${price.total}, you have ${bal}`);
 
   const desc =
     `${item.emoji} ${item.name}${qty !== 1 ? ` ×${qty}` : ""}` +
@@ -226,7 +226,7 @@ export async function openChest(ctx: Ctx, id: number) {
   const batch: D1PreparedStatement[] = [];
 
   const level = levelInfo(ctx.before.xp).level;
-  const locked = COSMETICS.filter((h) => h.unlock !== 0 && !isUnlocked(h.id, ctx.s.hats, level));
+  const locked = COSMETICS.filter((h) => h.unlock !== 0 && !isFestive(h) && !isUnlocked(h.id, ctx.s.hats, level));
   if (locked.length && rand() < L.hat) {
     hat = locked[randInt(0, locked.length - 1)].id;
     ctx.s.hats.push(hat);

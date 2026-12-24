@@ -157,7 +157,7 @@ a.chip-btn { display: inline-block; max-width: calc(100% - 6px); white-space: no
 }
 .note-top { display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; box-shadow: 0 3px 0 0 var(--line); position: relative; z-index: 2; }
 @media (min-width: 700px) { .note-top { padding-top: 8px; } }
-.nb-select { width: auto; max-width: 46vw; min-height: 32px; padding: 2px 8px; font-size: 15px; margin: 3px; }
+.nb-select { width: auto; max-width: 46vw; min-height: 32px; padding: 2px 8px; font-size: 16px; margin: 3px; }
 .save-state { color: var(--muted); white-space: nowrap; }
 .save-state.error, .save-state.conflict { color: var(--bad); font-weight: 700; }
 .note-toolbar { background: var(--panel-2); padding: 4px 6px; box-shadow: 0 3px 0 0 var(--line); position: relative; z-index: 1; scrollbar-width: thin; }
@@ -198,7 +198,7 @@ a.chip-btn { display: inline-block; max-width: calc(100% - 6px); white-space: no
 .audio-clip .audio-bar { flex: 1; min-width: 60px; cursor: pointer; }
 .audio-ico { font-size: 18px; }
 .journal-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-.journal-date { width: auto; min-height: 34px; padding: 2px 8px; font-size: 15px; }
+.journal-date { width: auto; min-height: 34px; padding: 2px 8px; font-size: 16px; }
 .mood-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 2px 0 4px; }
 .mood { border: 0; background: none; font-size: 20px; width: 34px; height: 34px; cursor: pointer; filter: grayscale(0.7); opacity: 0.6; transition: transform 0.1s; }
 .mood.on { filter: none; opacity: 1; transform: scale(1.18); background: var(--lemon); box-shadow: 0 0 0 2px var(--line); }

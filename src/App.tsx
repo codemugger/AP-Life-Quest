@@ -1,31 +1,33 @@
 // App shell: auth gate → account (choose your save) → game, with hash routing and
 // a side nav (laptop) / tab bar (phone).
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, clearCachedStates, readCache, setCharacter, writeCache } from "./api";
 import { AccountProvider, useAccount, type Me } from "./account";
 import { FxProvider, useFx } from "./fx";
 import { reminderDue } from "./notes";
 import { GameProvider, useGame } from "./store";
 import { Pet } from "./sprites";
+import { Boundary, lazyPage } from "./components/Boundary";
 import { Hud } from "./components/Hud";
 import { HighwayButton, HighwayProvider } from "./components/Highway";
 import { useLook } from "./look";
+import { musicSection } from "./music";
 import { N, t, tx } from "./i18n";
 import Camp from "./pages/Camp";
 import { Join, Login, Setup } from "./pages/Login";
 import Quests from "./pages/Quests";
 
-const Body = lazy(() => import("./pages/Body"));
-const Notes = lazy(() => import("./pages/Notes"));
-const Guide = lazy(() => import("./pages/Guide"));
-const Shop = lazy(() => import("./pages/Shop"));
-const Journey = lazy(() => import("./pages/Journey"));
-const Trophies = lazy(() => import("./pages/Trophies"));
-const Log = lazy(() => import("./pages/Log"));
-const SettingsPage = lazy(() => import("./pages/Settings"));
-const Characters = lazy(() => import("./pages/Characters"));
-const AccountPage = lazy(() => import("./pages/Account"));
-const Admin = lazy(() => import("./pages/Admin"));
+const Body = lazyPage(() => import("./pages/Body"));
+const Notes = lazyPage(() => import("./pages/Notes"));
+const Guide = lazyPage(() => import("./pages/Guide"));
+const Shop = lazyPage(() => import("./pages/Shop"));
+const Journey = lazyPage(() => import("./pages/Journey"));
+const Trophies = lazyPage(() => import("./pages/Trophies"));
+const Log = lazyPage(() => import("./pages/Log"));
+const SettingsPage = lazyPage(() => import("./pages/Settings"));
+const Characters = lazyPage(() => import("./pages/Characters"));
+const AccountPage = lazyPage(() => import("./pages/Account"));
+const Admin = lazyPage(() => import("./pages/Admin"));
 
 function useRoute() {
   const parse = () => {
@@ -112,9 +114,11 @@ function AccountShell({ page }: { page: string }) {
         </div>
       </header>
       <main className="main solo">
-        <Suspense fallback={<div className="empty">{t("Loading…")}</div>}>
-          {page === "account" ? <AccountPage /> : page === "admin" && account.user.role === "owner" ? <Admin /> : <Characters />}
-        </Suspense>
+        <Boundary key={page}>
+          <Suspense fallback={<div className="empty">{t("Loading…")}</div>}>
+            {page === "account" ? <AccountPage /> : page === "admin" && account.user.role === "owner" ? <Admin /> : <Characters />}
+          </Suspense>
+        </Boundary>
       </main>
     </div>
   );
@@ -214,7 +218,9 @@ function GameShell() {
       </nav>
       <Hud />
       <main className="main">
-        <Suspense fallback={<div className="empty">{t("Loading…")}</div>}>{content}</Suspense>
+        <Boundary key={page}>
+          <Suspense fallback={<div className="empty">{t("Loading…")}</div>}>{content}</Suspense>
+        </Boundary>
       </main>
       <nav className="tabbar" aria-label={t("Main")}>
         {[...GAME_NAV.slice(0, TABBAR), { id: "more", label: N("More"), ico: "☰" }].map((n) => {
@@ -272,6 +278,8 @@ function usePlayLink() {
 function Authed({ onLoggedOut }: { onLoggedOut: () => void }) {
   const { account } = useAccount();
   const { page } = useRoute();
+  useEffect(() => musicSection(page), [page]);
+  useEffect(() => () => musicSection(null), []); // logged out
   if (usePlayLink()) return <Splash />;
   const cid = account.characters.some((c) => c.id === account.user.last_character) ? account.user.last_character : null;
   if (ACCOUNT_PAGES.includes(page) || !cid) return <AccountShell page={cid ? page : ACCOUNT_PAGES.includes(page) ? page : "characters"} />;

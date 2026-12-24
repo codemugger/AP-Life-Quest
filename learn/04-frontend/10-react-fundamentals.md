@@ -112,7 +112,9 @@ in dev are expected; production runs each effect once.
      createRoot(document.getElementById("root")!).render(
        <StrictMode>
          <LangRoot>
-           <App />
+           <Boundary outer>
+             <App />
+           </Boundary>
          </LangRoot>
        </StrictMode>,
      ),
@@ -121,7 +123,10 @@ in dev are expected; production runs each effect once.
 
    The Chinese words are loaded *before* the first paint, so a Chinese user never sees an English flash.
    `LangRoot` wraps everything in `<Fragment key={lang}>`: switching language changes the key, so React
-   remounts the whole app in the new language (a key used as a reset button). The service worker is
+   remounts the whole app in the new language (a key used as a reset button). `Boundary` is an *error
+   boundary*: if a component below it throws while rendering, React shows its Reload card instead of a
+   blank page ([src/components/Boundary.tsx](../../src/components/Boundary.tsx), the one class component
+   here, because hooks can't catch render errors). The service worker is
    registered here too, only in production builds ([lesson 11](11-state-data-flow-and-pwa.md)).
 
 2. **Routing: `useRoute` in [src/App.tsx](../../src/App.tsx).** The page lives in the URL hash
@@ -140,7 +145,7 @@ in dev are expected; production runs each effect once.
    part after `#` never leaves the browser. Trade-off: less tidy URLs, and no server-side rendering (fine for
    a private app; a public site would use real paths as Next.js does). `GameShell` then `switch`es on `page`
    to pick a component. Note `<Quests sub={sub} key={sub} />`: moving between Quest tabs resets that page's
-   state on purpose. Rarely used pages are `lazy(() => import(...))` inside `<Suspense>`, so their code
+   state on purpose. Rarely used pages are `lazyPage(() => import(...))` (React's `lazy` plus one reload if the file is gone after an update) inside `<Suspense>`, so their code
    downloads only when opened ([lesson 11](11-state-data-flow-and-pwa.md)).
 
    The nav lists use `N("Camp")`: a marker so the translation test can find the label; it's translated

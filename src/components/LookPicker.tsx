@@ -4,7 +4,7 @@ import { PALETTES, resolveTheme, seasonFor, swatches, THEMES, type ThemeId } fro
 import { t } from "../i18n";
 import { useDark } from "../look";
 import { useGame } from "../store";
-import { Field } from "./ui";
+import { Field, Seg } from "./ui";
 
 function Swatches({ colors }: { colors: string[] }) {
   return (
@@ -36,7 +36,7 @@ export function LookPicker() {
   );
   return (
     <>
-      <Field label={t("Season & festival theme")} help={cur ? t(cur.blurb) : undefined}>
+      <Field group label={t("Season & festival theme")} help={cur ? t(cur.blurb) : undefined}>
         <div className="look-grid">
           {tile("auto", "📅", t("Auto"), swatches(autoNow.id, palette, dark), choice === "auto", () => set({ look: "auto" }), t("Follows the calendar (now: {name})", { name: t(autoNow.name) }))}
           {THEMES.map((th) => tile(th.id, th.emoji, t(th.name), swatches(th.id as ThemeId, palette, dark), choice === th.id, () => set({ look: th.id }), t(th.blurb)))}
@@ -52,6 +52,7 @@ export function LookPicker() {
       )}
       {current === "original" && (
         <Field
+          group
           label={t("{theme}'s colours", { theme: cur ? t(cur.name) : "" })}
           help={t("Each palette is tuned for light and dark mode. Your own colour gets matching shades so text stays easy to read.")}
         >
@@ -70,6 +71,16 @@ export function LookPicker() {
           </div>
         </Field>
       )}
+      <Field group label={t("Camp sky")} help={s.sky === "mode" ? t("Day or night at Camp matches the app's light or dark mode.") : t("Sunrise, day, sunset and night at Camp follow the real time where you are.")}>
+        <Seg<"clock" | "mode">
+          options={[
+            { id: "clock", label: t("Follows the clock") },
+            { id: "mode", label: t("Matches light and dark") },
+          ]}
+          value={s.sky ?? "clock"}
+          onChange={(sky) => set({ sky })}
+        />
+      </Field>
     </>
   );
 }

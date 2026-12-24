@@ -88,6 +88,7 @@ And gave up:
    ```jsonc
    "main": "./worker/index.ts",
    "assets": {
+     "binding": "ASSETS",
      "not_found_handling": "single-page-application",
      "run_worker_first": ["/api/*"]
    },
@@ -95,7 +96,7 @@ And gave up:
    "migrations": [{ "tag": "v1-characters", "new_sqlite_classes": ["CharacterDO"] }],
    "d1_databases": [{ "binding": "DB", "database_name": "ap-life-quest-db", "migrations_dir": "migrations" }]
    ```
-   `run_worker_first` means only `/api/*` costs a Worker invocation; every other path is a file. `single-page-application` returns `index.html` for unknown paths, so a refresh on any screen still loads the app. The two bindings become `env.CHAR` and `env.DB`.
+   `run_worker_first` means only `/api/*` costs a Worker invocation; every other path is a file. `single-page-application` returns `index.html` for unknown paths, so a refresh on any screen still loads the app. The bindings become `env.CHAR`, `env.DB` and `env.ASSETS` (the static files, for the few the Worker hands out itself: the songs, behind the login).
 
 2. **[worker/index.ts](../../worker/index.ts): the front door.** Search for `export interface Env`: the bindings plus optional secrets (`ADMIN_PASSWORD_HASH`, `VAPID_*`). Then read in order:
    - the first `app.use("/api/*", ...)`: CSRF guard and security headers ([lesson 07](07-auth-and-security.md));

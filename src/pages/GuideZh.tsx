@@ -4,12 +4,18 @@
 // Chinese text stays on one line inside JSX: a line break between two lines of text would add a space.
 import type { ReactNode } from "react";
 import { bandRange, DEFAULT_EMA_BANDS } from "../../shared/emaplan";
+import { FESTIVALS, KEEP_QUESTS } from "../../shared/festive";
 import { FONTS } from "../../shared/fonts";
-import { COSMETICS, SPECIES } from "../../shared/levels";
+import { POSTCARD_DAYS } from "../../shared/garden";
+import { EXTRAS, HOMES } from "../../shared/homes";
+import { COSMETICS, festiveItems, SPECIES } from "../../shared/levels";
+import { LIGHTS, PLACES } from "../../shared/postcards";
 import { PRIORITIES, PRIORITY_ORDER, drainHp } from "../../shared/priority";
 import type { Settings } from "../../shared/rules";
 import { DIFFICULTY } from "../../shared/rules";
 import { PALETTES, THEMES } from "../../shared/themes";
+import { TRAIL_END } from "../../shared/trail";
+import { WELCOME_AFTER, WELCOME_BONUS, WELCOME_QUESTS } from "../../shared/welcome";
 import { joinList, st, t } from "../i18n";
 import { fmt } from "../util";
 
@@ -38,6 +44,8 @@ const palettes = () => {
   return `${names.slice(0, -1).join("、")}或${names[names.length - 1]}`;
 };
 const bands = () => joinList(DEFAULT_EMA_BANDS.map((b, i) => `${b.emoji} ${st(b.name)}（${bandRange(DEFAULT_EMA_BANDS, i, (v) => fmt(v))}）`));
+const homes = () => HOMES.slice(1).map((h) => `${h.level}级${t(h.name)}`).join("、");
+const festivals = () => FESTIVALS.map((f) => `${f.emoji} ${t(f.name)}（${festiveItems(f.id).map((c) => t(c.name)).join("、")}）`).join("、");
 const doNow = () => `「${PRIORITIES.do.emoji} ${t(PRIORITIES.do.label)}」`;
 
 export const CHAPTERS_ZH: Chapter[] = [
@@ -69,7 +77,7 @@ export const CHAPTERS_ZH: Chapter[] = [
           <b>AP 🪙</b>就是钱：从任务、宝箱、奖杯、目标和冲刺赚来，在商店里花掉。
         </li>
         <li>
-          <b>XP ⭐</b>永远不会被花掉。从1级升到2级需要100 XP，之后每升一级多需要50。每次升级都会掉落一个宝箱，帮你回满HP，有些等级还会解锁帽子和场景。
+          <b>XP ⭐</b>永远不会被花掉。从1级升到2级需要100 XP，之后每升一级多需要50。每次升级都会掉落一个宝箱，帮你回满HP，很多等级还会带来新东西：宠物的新形态、新的家、服装或场景（看<a href="#/guide/grow">小径、花园、技能和明信片</a>）。
         </li>
         <li>
           <b>HP ❤️</b>（上限{s.max_hp}）是你的自律生命值。漏做每日任务、坏习惯和逾期的待办都会扣血；每完成一个任务回复{s.complete_heal} HP；完美的一天回复
@@ -271,6 +279,7 @@ export const CHAPTERS_ZH: Chapter[] = [
     title: "商店、优惠券、背包和法庭",
     body: () => (
       <ul>
+        <li>🐧 Pengu在顾摊位，会介绍你买得起的东西。点它一下，听它多说几句。</li>
         <li>用AP买奖励。有些会再乘上税率；买到的东西会放进背包，等你使用。</li>
         <li>优惠券可以打折。有些会自动检查条件（例如这个月赚到的AP、这周的CSD、你的生日）；其他的就靠你自觉。</li>
         <li>
@@ -296,6 +305,39 @@ export const CHAPTERS_ZH: Chapter[] = [
           <b>大事</b>是你期待的事情，过去之后会变成一条照片时间线。
         </li>
         <li>可以从笔记的🔗菜单，把笔记（会议记录、计划）连接到其中任何一个。</li>
+      </ul>
+    ),
+  },
+  {
+    id: "grow",
+    emoji: "🥾",
+    title: "小径、花园、技能和明信片",
+    body: () => (
+      <ul>
+        <li>
+          <b>🥾 小径</b>（旅程 → 小径）是一张地图，画出每一级会带来什么，一直到{TRAIL_END}级。金色石头有新东西。营地会显示接下来的三样，点一下就能打开地图。
+        </li>
+        <li>
+          <b>🏡 你的家</b>会跟着你长大：{homes()}。最新的家会自动换上；想住旧的家，可以在🎀 衣橱 → 家里选。从{EXTRAS[0].level}级起，营地也会多一些装饰（风筝、萤火虫、热气球……），在同一个地方点一下就能收起。
+        </li>
+        <li>
+          <b>🎽 服装</b>（衣橱 → 服装）可以配任何帽子。<b>节日限定</b>的只在当季出现：{festivals()}，也就是整个12月、农历新年前10天到元宵节，以及8月1日至16日。在节日的某个星期里（星期一到星期天）完成{KEEP_QUESTS}个任务，它们就永远属于你。
+        </li>
+        <li>
+          <b>✨ 进化</b>：宠物长成新形态的时候，你可以亲眼看着它变。点一下可以跳过，也可以在衣橱里再看一次。
+        </li>
+        <li>
+          <b>🌷 花园</b>：每玩一天就种下一格。有开始是嫩芽，完成一半的每日任务是绿叶，全部完成会开花，连承诺也全部兑现就开金花，休息日是小池塘。只看你完成了什么，从不看卡路里或体重。
+        </li>
+        <li>
+          <b>🌱 技能</b>：每个生活领域都有自己的等级，来自它的任务给的XP。用✎可以更改任务的领域。新游戏+不会动到它们。
+        </li>
+        <li>
+          <b>📮 明信片</b>：一个星期里有{POSTCARD_DAYS}天完成一半以上的每日任务（休息日也算，但至少三天要真的有做），你的宠物星期天就会去新加坡某个地方玩，再寄一张明信片给你。一共有{PLACES.length * LIGHTS.length}张可以收集：{PLACES.length}个地方，各有白天、日落和夜晚的样子。
+        </li>
+        <li>
+          <b>👋 欢迎回来</b>：连续{WELCOME_AFTER}天以上什么都没做之后，接下来的{WELCOME_QUESTS}个任务XP多{pct(WELCOME_BONUS)}。错过的日子该扣的还是照扣。
+        </li>
       </ul>
     ),
   },
@@ -341,7 +383,7 @@ export const CHAPTERS_ZH: Chapter[] = [
   {
     id: "looks",
     emoji: "🎨",
-    title: "季节外观和字体",
+    title: "季节外观、字体和音乐",
     body: () => (
       <ul>
         <li>
@@ -357,8 +399,8 @@ export const CHAPTERS_ZH: Chapter[] = [
           每个外观都有浅色和深色版本：在同一个面板的<b>浅色或深色</b>里选。「自动」跟着你的手机；<b>🕗 按时间切换</b>会照着时钟换（例如20:00起深色，07:00起浅色）。每个外观也会给页面加上一层淡淡的专属壁纸。
         </li>
         <li>
-          <b>营地场景</b>（🎀 衣橱 → 场景）：{scene("meadow")}是你的营地，背后是新加坡的天际线；{scene("beach")}就是圣淘沙；{scene("city")}是夜晚的滨海湾；
-          {scene("sakura")}是滨海湾花园；{scene("space")}则远在太空。每个场景都会随着白天和黑夜变化。你的宠物不时会走来走去，深夜会在营火旁打盹，你点它一下，它就会带着💗跳起来。
+          <b>营地场景</b>（🎀 衣橱 → 场景）：{scene("meadow")}是你的营地和家，背后是新加坡的天际线；{scene("beach")}就是圣淘沙；{scene("city")}是夜晚的滨海湾；
+          {scene("sakura")}是滨海湾花园；{scene("space")}则远在太空。天空跟着你所在地的真实时间：日出、白天、日落和夜晚（也可以在设置 → 🎨 外观与声音 → <b>营地天空</b>改成跟着浅色和深色模式）。你的宠物不时会走来走去，深夜会在营火旁打盹，你点它一下，它就会带着💗跳起来。
         </li>
         <li>在手机上开启「减弱动态效果」，装饰和宠物的走动就会停下来。</li>
         <li>
@@ -367,6 +409,9 @@ export const CHAPTERS_ZH: Chapter[] = [
         </li>
         <li>
           <b>🌐 语言</b>：在设置 → 🎨 外观与声音 → 🌐 Language · 语言，可以把应用切换成English或简体中文（新加坡）。你自己写的笔记和名称会保持原样。
+        </li>
+        <li>
+          <b>🎵 背景音乐</b>（同一个面板）：商店有自己的专属歌曲，其他页面会随机播放一首。取消勾选就是静音，也可以拉动音量，或点⏭ 下一首。你第一次点击屏幕后，音乐才会开始；录音或播放语音备忘时会先安静下来。
         </li>
       </ul>
     ),
@@ -377,7 +422,7 @@ export const CHAPTERS_ZH: Chapter[] = [
     title: "记录（什么都能撤销）",
     body: () => (
       <p>
-        每一笔AP、XP和HP的变化，都是记录里的一行。↩ 作废可以撤销其中一笔（任务、购买、惩罚）。± 调整可以手动加一笔修正，并写下原因。作废一次晕倒，连续天数也会还给你。
+        每一笔AP、XP和HP的变化，都是记录里的一行，写着发生的日期和时间。↩ 作废可以撤销其中一笔（任务、购买、惩罚）。± 调整可以手动加一笔修正，并写下原因。作废一次晕倒，连续天数也会还给你。
       </p>
     ),
   },

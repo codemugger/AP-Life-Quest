@@ -95,6 +95,22 @@ export const questDue = (q: { days: string; repeat_rule?: string | null }, date:
   return r ? occursOn(r, date) : isDue(q.days, date);
 };
 
+/**
+ * A daily's own streak: due days in a row that got done, counting back from today. Days it isn't due and rest
+ * days neither add nor break it, and a day that's still open (today, or yesterday in its grace hours) isn't missed yet.
+ */
+export function dailyStreak(q: { days: string; repeat_rule?: string | null }, done: Set<string>, rest: Set<string>, today: string, closed: string): number {
+  const r = q.repeat_rule ? parseRepeat(q.repeat_rule) : null;
+  let n = 0;
+  for (let i = 0, d = today; i <= STREAK_DAYS; i++, d = addDays(d, -1)) {
+    if (done.has(d)) n++;
+    else if (d <= closed && !rest.has(d) && (r ? occursOn(r, d) : isDue(q.days, d))) break;
+  }
+  return n;
+}
+/** How far back a daily's streak is counted. */
+export const STREAK_DAYS = 366;
+
 /** Week of the month: "2nd" (Sunday) / "第2个"; index 0 is unused. */
 const ORD = ["", N("1st"), N("2nd"), N("3rd"), N("4th")];
 /** Day of the month: "26th" / "26日". */

@@ -1,5 +1,6 @@
-// Journey: life goals (milestones / tracker / manual), sprint boss raids, and life events.
-import { useState } from "react";
+// Journey: life goals (milestones / tracker / manual), sprint boss raids, life events, and how far you've
+// come: the trail, the year garden, life skills and postcards.
+import { useEffect, useState } from "react";
 import { daysBetween, prettyDate } from "../../shared/dates";
 import type { Goal, LifeEvent, Sprint } from "../../shared/types";
 import { t, tp } from "../i18n";
@@ -8,22 +9,35 @@ import { Editor } from "../components/Editor";
 import { Gallery, IconOrEmoji, LinkButton, MediaImg } from "../components/Media";
 import { Rich } from "../components/Rich";
 import { parseImages } from "../media";
-import { Bar, Empty, HelpLink, Modal, Panel, Tabs } from "../components/ui";
+import { Bar, Empty, HelpLink, Modal, Panel, Tabs, useSolo } from "../components/ui";
 import { fmt, latest, relDay } from "../util";
+import GardenTab from "../components/Garden";
+import PostcardsTab from "../components/Postcards";
+import SkillsTab from "../components/Skills";
+import { TrailTab } from "../components/Trail";
 
-type Tab = "goals" | "sprints" | "events";
+const TABS = ["goals", "sprints", "events", "trail", "garden", "skills", "postcards"] as const;
+type Tab = (typeof TABS)[number];
 
 export default function Journey({ sub }: { sub?: string }) {
-  const [tab, setTab] = useState<Tab>((["goals", "sprints", "events"].includes(sub ?? "") ? sub : "goals") as Tab);
+  const [tab, setTab] = useState<Tab>(TABS.find((x) => x === sub) ?? "goals");
   const [edit, setEdit] = useState<{ entity: string; row: Record<string, unknown> } | null>(null);
   const open = (entity: string, row: object = {}) => setEdit({ entity, row: row as Record<string, unknown> });
+  // tapping a tab only rewrites the address, so a link back to the first one has to switch the tab here
+  useEffect(() => {
+    const follow = () => setTab((now) => TABS.find((x) => x === location.hash.split("/")[2]) ?? now);
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   return (
     <>
       <div className="page-head">
-        <h1>{t("🗺️ Journey")} <HelpLink to="journey" /></h1>
-        <button className="btn primary" onClick={() => open(tab === "goals" ? "goals" : tab === "sprints" ? "sprints" : "events")}>
-          {tab === "goals" ? t("＋ New goal") : tab === "sprints" ? t("＋ New sprint") : t("＋ New event")}
-        </button>
+        <h1>{t("🗺️ Journey")} <HelpLink to={tab === "goals" || tab === "sprints" || tab === "events" ? "journey" : "grow"} /></h1>
+        {(tab === "goals" || tab === "sprints" || tab === "events") && (
+          <button className="btn primary" onClick={() => open(tab)}>
+            {tab === "goals" ? t("＋ New goal") : tab === "sprints" ? t("＋ New sprint") : t("＋ New event")}
+          </button>
+        )}
       </div>
       <Tabs<Tab>
         value={tab}
@@ -35,11 +49,19 @@ export default function Journey({ sub }: { sub?: string }) {
           { id: "goals", label: t("🎯 Goals") },
           { id: "sprints", label: t("⚔️ Sprints") },
           { id: "events", label: t("📅 Events") },
+          { id: "trail", label: t("🥾 Trail") },
+          { id: "garden", label: t("🌷 Garden") },
+          { id: "skills", label: t("🌱 Skills") },
+          { id: "postcards", label: t("📮 Postcards") },
         ]}
       />
       {tab === "goals" && <Goals open={open} />}
       {tab === "sprints" && <Sprints open={open} />}
       {tab === "events" && <Events open={open} />}
+      {tab === "trail" && <TrailTab />}
+      {tab === "garden" && <GardenTab />}
+      {tab === "skills" && <SkillsTab />}
+      {tab === "postcards" && <PostcardsTab />}
       {edit && <Editor entity={edit.entity} row={edit.row} onClose={() => setEdit(null)} />}
     </>
   );
@@ -109,13 +131,13 @@ function GoalCard({ g, open }: { g: Goal; open: Open }) {
   const metric = g.metric_key ? state.metrics.find((m) => m.key === g.metric_key) : undefined;
   const now = g.metric_key ? latest(state, g.metric_key)?.value : undefined;
   const claimable = g.mode !== "metric" && g.pct >= 100;
-  const addMilestone = async () => {
-    if (!ms.trim()) return;
-    try {
+  const solo = useSolo();
+  const addMilestone = () =>
+    void solo(async () => {
+      if (!ms.trim()) return;
       await act("data/milestones", { goal_id: g.id, title: ms.trim(), ap: 20, sort: g.milestones.length });
       setMs("");
-    } catch {}
-  };
+    });
   return (
     <Panel
       title={
@@ -255,14 +277,14 @@ function BossCard({ sp, open }: { sp: Sprint; open: Open }) {
   const total = sp.tasks.reduce((a, x) => a + x.dmg, 0);
   const dealt = sp.tasks.filter((x) => x.done_at).reduce((a, x) => a + x.dmg, 0);
   const left = daysBetween(state.today, sp.end_date);
-  const add = async () => {
-    if (!task.trim()) return;
-    const line = task.trim();
-    try {
+  const solo = useSolo();
+  const add = () =>
+    void solo(async () => {
+      const line = task.trim();
+      if (!line) return;
       await act("data/sprint_tasks", { sprint_id: sp.id, title: line.replace(/\*+$/, "").trim(), dmg: line.endsWith("*") ? 2 : 1, sort: sp.tasks.length });
       setTask("");
-    } catch {}
-  };
+    });
   return (
     <Panel
       title={<>⚔️ {sp.title}</>}

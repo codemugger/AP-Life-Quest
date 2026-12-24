@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { mediaUrl } from "../../api";
 import { t } from "../../i18n";
+import { holdMusic } from "../../music";
 
 export const clock = (s: number) => {
   const secs = Math.max(0, Math.round(Number.isFinite(s) ? s : 0));
@@ -13,12 +14,26 @@ export function AudioPlayer({ id, src, duration = 0, label }: { id?: number; src
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
   const [len, setLen] = useState(duration);
-  useEffect(() => () => ref.current?.pause(), []);
+  // the background music steps aside while a memo plays
+  const quiet = useRef<(() => void) | null>(null);
+  const release = () => {
+    quiet.current?.();
+    quiet.current = null;
+  };
+  useEffect(
+    () => () => {
+      ref.current?.pause();
+      release();
+    },
+    [],
+  );
   const toggle = () => {
     const a = ref.current;
     if (!a) return;
-    if (a.paused) a.play().catch(() => setPlaying(false));
-    else a.pause();
+    if (a.paused) {
+      quiet.current ??= holdMusic();
+      a.play().catch(() => (setPlaying(false), release()));
+    } else a.pause();
   };
   const seek = (e: PointerEvent<HTMLDivElement>) => {
     const a = ref.current;
@@ -46,8 +61,8 @@ export function AudioPlayer({ id, src, duration = 0, label }: { id?: number; src
         preload="metadata"
         src={src ?? (id ? mediaUrl(id) : undefined)}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => (setPlaying(false), setPos(0))}
+        onPause={() => (setPlaying(false), release())}
+        onEnded={() => (setPlaying(false), setPos(0), release())}
         onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0 && setLen(e.currentTarget.duration)}
       />

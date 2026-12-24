@@ -1,19 +1,20 @@
 // Notebook: binder tabs (OneNote-style), a Keep-style board of cards (pinned first), labels,
 // reminders, archive and trash, and the journal (dated entries that feed your journal quest).
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { dateText, prettyDate } from "../../shared/dates";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { dateText, prettyDate, storedDate } from "../../shared/dates";
 import { NOTE_COLORS, NOTEBOOK_COLORS, type PMNode } from "../../shared/notedoc";
 import type { Note, NoteCard, Notebook, NoteLabel } from "../../shared/types";
 import { useFx } from "../fx";
 import { st, t, tp } from "../i18n";
 import { colorName, journalStreak, notesApi, parseDoc, parseExtras, parseIds, reminderDue, reminderLabel, type NotesData } from "../notes";
 import { useGame } from "../store";
+import { lazyPage } from "../components/Boundary";
 import { MediaImg } from "../components/Media";
 import { NoteView } from "../components/NoteView";
 import { EmojiInput, Empty, Field, HelpLink, Modal, Panel } from "../components/ui";
 import type { EditorInit } from "../components/notes/NoteEditor";
 
-const NoteEditor = lazy(() => import("../components/notes/NoteEditor"));
+const NoteEditor = lazyPage(() => import("../components/notes/NoteEditor"));
 
 type Special = null | "reminders" | "archive" | "trash";
 interface Open {
@@ -338,7 +339,6 @@ export default function Notes({ sub }: { sub?: string }) {
             init={open.init}
             start={open.start}
             onSaved={upsert}
-            onRemoved={drop}
             onLabels={(labels) => setData((d) => (d ? { ...d, labels } : d))}
             onClose={closeEditor}
           />
@@ -504,10 +504,12 @@ function JournalHeader({ book, onWrite }: { book: Notebook; onWrite: () => void 
 }
 
 function JournalList({ list, render }: { list: NoteCard[]; render: (n: NoteCard) => ReactNode }) {
-  const sorted = [...list].sort((a, b) => ((a.journal_date ?? a.created_at) < (b.journal_date ?? b.created_at) ? 1 : -1));
+  const tz = useGame().state.settings.timezone;
+  const dayOf = (n: NoteCard) => n.journal_date ?? storedDate(n.created_at, tz);
+  const sorted = [...list].sort((a, b) => (dayOf(a) < dayOf(b) ? 1 : -1));
   const months = new Map<string, NoteCard[]>();
   for (const n of sorted) {
-    const key = (n.journal_date ?? n.created_at).slice(0, 7);
+    const key = dayOf(n).slice(0, 7);
     months.set(key, [...(months.get(key) ?? []), n]);
   }
   return (
@@ -596,10 +598,10 @@ function NotebookModal({ book, books, onClose, onChanged }: { book: Notebook | n
       <Field label={t("Name")}>
         <input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t("e.g. CET timetable, Work, Ideas")} />
       </Field>
-      <Field label={t("Icon")}>
+      <Field group label={t("Icon")}>
         <EmojiInput value={emoji} onChange={setEmoji} />
       </Field>
-      <Field label={t("Tab colour")}>
+      <Field group label={t("Tab colour")}>
         <div className="row wrap">
           {NOTEBOOK_COLORS.map((c) => (
             <button key={c} type="button" className={`swatch-btn nb-${c} binder-swatch ${color === c ? "on" : ""}`} onClick={() => setColor(c)} aria-label={colorName(c)} />
@@ -607,7 +609,7 @@ function NotebookModal({ book, books, onClose, onChanged }: { book: Notebook | n
         </div>
       </Field>
       {!book && (
-        <Field label={t("Kind")} help={t("Journal entries are dated, and writing in them every day powers your journal quest and writing trophies.")}>
+        <Field group label={t("Kind")} help={t("Journal entries are dated, and writing in them every day powers your journal quest and writing trophies.")}>
           <div className="row wrap">
             <label className="check">
               <input type="radio" checked={kind === "notes"} onChange={() => setKind("notes")} /> {t("📒 Notes")}
@@ -619,7 +621,7 @@ function NotebookModal({ book, books, onClose, onChanged }: { book: Notebook | n
         </Field>
       )}
       {book && books.length > 1 && (
-        <Field label={t("Position")}>
+        <Field group label={t("Position")}>
           <div className="row">
             <button className="btn sm" disabled={busy || idx <= 0} onClick={() => swap(-1)}>
               {t("◀ Move left")}

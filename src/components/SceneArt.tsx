@@ -2,26 +2,42 @@
 // more). Skies and grass use the seasonal colour tokens, so every look tints them; the pet and the
 // festive touches are drawn on top (Hud.tsx, SeasonDeco.tsx). Motion lives in scenes.css.
 import { useId, type ReactElement } from "react";
+import { skyColors, type Phase, type SkyColors } from "../../shared/sky";
+import { mixHex, type ThemeId } from "../../shared/themes";
+import { Aurora, Balloon, Bumboat, Fireflies, Kite, Merlion, Signpost } from "./CampExtras";
+import { HomeArt } from "./HomeArt";
+import { rects, type Px } from "./px";
 import "../scenes.css";
 
-type Px = [number, number, number, number, string];
-const rects = (list: Px[], className?: string) => list.map(([x, y, w, h, fill], i) => <rect key={i} x={x} y={y} width={w} height={h} fill={fill} className={className} />);
+/** What every backdrop gets to draw with. */
+interface Scene {
+  phase: Phase;
+  night: boolean;
+  c: SkyColors;
+  name: string;
+  hideSun: boolean;
+  pid: string;
+  home: string;
+  has: (extra: string) => boolean;
+}
 /** Blocks that take their colour (or window pattern) from the group around them. */
 const blocks = (list: [number, number, number, number][]) => list.map(([x, y, w, h], i) => <rect key={i} x={x} y={y} width={w} height={h} />);
 
-/** Bands of sky from the look's colours (day) or its night colours. */
-function Sky({ night, top, bottom }: { night: boolean; top?: string; bottom?: string }) {
-  const t = top ?? (night ? "var(--night-top)" : "var(--sky-top)");
-  const b = bottom ?? (night ? "var(--night-bottom)" : "var(--sky-bottom)");
+/** Bands of sky, top to bottom (shared/sky.ts). */
+function Sky({ c }: { c: SkyColors }) {
   return (
     <>
-      <rect width="260" height="86" fill={t} />
-      <rect y="24" width="260" height="20" fill={b} opacity="0.35" />
-      <rect y="38" width="260" height="14" fill={b} opacity="0.65" />
-      <rect y="50" width="260" height="36" fill={b} />
+      <rect y={-HEADROOM} width="260" height={86 + HEADROOM} fill={c.sky[0]} />
+      <rect y="22" width="260" height="64" fill={c.sky[1]} />
+      <rect y="38" width="260" height="48" fill={c.sky[2]} />
+      <rect y="51" width="260" height="35" fill={c.sky[3]} />
     </>
   );
 }
+
+/** A daytime colour as it looks at dawn and dusk (`night` is its night colour). */
+const atPhase = (phase: Phase, day: string, night: string) =>
+  phase === "night" ? night : phase === "dusk" ? mixHex(day, night, 0.45) : phase === "dawn" ? mixHex(day, "#e8b8a0", 0.18) : day;
 
 const STARS: [number, number][] = [
   [8, 6], [24, 18], [40, 8], [58, 26], [70, 12], [88, 4], [101, 20], [118, 9], [134, 24], [147, 6], [160, 16], [176, 28], [196, 8], [212, 20], [228, 6], [244, 16], [252, 30], [30, 32],
@@ -34,8 +50,8 @@ const Stars = ({ n = STARS.length }: { n?: number }) => (
   </g>
 );
 
-function SunMoon({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
-  if (night)
+function SunMoon({ phase, hideSun }: { phase: Phase; hideSun?: boolean }) {
+  if (phase === "night")
     return (
       <g>
         <rect x="176" y="6" width="10" height="10" fill="#f4f0d8" />
@@ -43,6 +59,20 @@ function SunMoon({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
       </g>
     );
   if (hideSun) return null;
+  // low on the horizon at dawn and dusk, with a glow around it
+  if (phase !== "day") {
+    const [x, y, sun] = phase === "dawn" ? [176, 32, "#fff3b0"] : [160, 36, "#ffdf7a"];
+    return (
+      <g>
+        <circle cx={x + 5.5} cy={y + 5} r="13" fill={sun} opacity="0.22" shapeRendering="geometricPrecision" />
+        <circle cx={x + 5.5} cy={y + 5} r="9" fill={sun} opacity="0.3" shapeRendering="geometricPrecision" />
+        {rects([
+          [x + 1, y, 9, 11, sun],
+          [x, y + 1, 11, 9, sun],
+        ])}
+      </g>
+    );
+  }
   return (
     <g>
       <rect x="177" y="8" width="9" height="9" fill="var(--lemon)" />
@@ -52,10 +82,10 @@ function SunMoon({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
   );
 }
 
-function Clouds({ night }: { night: boolean }) {
-  const c = night ? "#6d5fa8" : "#ffffff";
+function Clouds({ phase }: { phase: Phase }) {
+  const c = { night: "#6d5fa8", dawn: "#fff0ea", day: "#ffffff", dusk: "#f3a7b5" }[phase];
   return (
-    <g fill={c} opacity={night ? 0.45 : 0.95}>
+    <g fill={c} opacity={{ night: 0.45, dawn: 0.9, day: 0.95, dusk: 0.6 }[phase]}>
       {[
         [0, 9, 70],
         [40, 15, 95],
@@ -87,12 +117,28 @@ const Tree = ({ x, y, night, big }: { x: number; y: number; night: boolean; big?
   );
 };
 
-/** Grass, its edge and some tufts. */
-function Ground({ night, fill, edge }: { night: boolean; fill?: string; edge?: string }) {
+/** Grass (or sand) and its edge. */
+function Ground({ fill, edge }: { fill: string; edge: string }) {
   return (
     <>
-      <rect y="64" width="260" height="22" fill={fill ?? (night ? "var(--night-ground)" : "var(--ground)")} />
-      <rect y="64" width="260" height="2" fill={edge ?? (night ? "var(--night-ground-d)" : "var(--ground-d)")} />
+      <rect y="64" width="260" height="22" fill={fill} />
+      <rect y="64" width="260" height="2" fill={edge} />
+    </>
+  );
+}
+
+/** Sky, stars, sun or moon, clouds, and the extras that fly in every open-air scene. */
+function Heavens({ s, tieAt = [176, 47] }: { s: Scene; tieAt?: [number, number] }) {
+  const { phase, night } = s;
+  return (
+    <>
+      <Sky c={s.c} />
+      {night && s.has("aurora") && <Aurora />}
+      {night ? <Stars /> : phase === "dusk" && <Stars n={7} />}
+      <SunMoon phase={phase} hideSun={s.hideSun} />
+      <Clouds phase={phase} />
+      {s.has("balloon") && <Balloon night={night} x={153} y={12} />}
+      {s.has("kite") && <Kite night={night} x={tieAt[0]} y={tieAt[1]} />}
     </>
   );
 }
@@ -111,19 +157,18 @@ const Orchid = ({ x, y }: { x: number; y: number }) => (
 // ---------------------------------------------------------------------------
 // Meadow → the camp: Singapore skyline far behind, the pet's campsite up close
 // ---------------------------------------------------------------------------
-function Camp({ night, name, hideSun, pid }: { night: boolean; name: string; hideSun?: boolean; pid: string }) {
-  const far = night ? "#2b2a55" : "#7f97c4";
-  const farOp = night ? 1 : 0.42;
+function Camp({ s }: { s: Scene }) {
+  const { night, phase, pid } = s;
+  const lit = phase !== "day"; // lights on from dusk until the sun is up
+  const far = { night: "#2b2a55", dawn: "#a87a9c", day: "#7f97c4", dusk: "#5e3a6e" }[phase];
+  const farOp = { night: 1, dawn: 0.5, day: 0.42, dusk: 0.7 }[phase];
   return (
     <>
-      <Sky night={night} />
-      {night && <Stars />}
-      <SunMoon night={night} hideSun={hideSun} />
-      <Clouds night={night} />
+      <Heavens s={s} />
       <defs>
         <pattern id={`${pid}win`} width="3" height="3" patternUnits="userSpaceOnUse">
           <rect width="3" height="3" fill={night ? "#2f2a58" : "#f3e6cf"} />
-          <rect x="1" y="1" width="1" height="1" fill={night ? "#ffd166" : "#9fb3c8"} />
+          <rect x="1" y="1" width="1" height="1" fill={lit ? "#ffd166" : "#9fb3c8"} />
         </pattern>
         <pattern id={`${pid}tower`} width="2" height="3" patternUnits="userSpaceOnUse">
           <rect width="2" height="3" fill="#2b2a55" />
@@ -164,7 +209,9 @@ function Camp({ night, name, hideSun, pid }: { night: boolean; name: string; hid
         )}
       </g>
       {/* the bay */}
-      <rect y="60" width="260" height="4" fill={night ? "#20306a" : "#5ab8ff"} />
+      <rect y="60" width="260" height="4" fill={atPhase(phase, "#5ab8ff", "#20306a")} />
+      {s.has("merlion") && <Merlion night={night} />}
+      {s.has("bumboat") && <Bumboat night={night} />}
       <g className="sa-wave">
         {rects(
           night
@@ -189,7 +236,7 @@ function Camp({ night, name, hideSun, pid }: { night: boolean; name: string; hid
       <Tree x={2} y={50} night={night} big />
       <Tree x={240} y={51} night={night} big />
       <Tree x={106} y={52} night={night} />
-      <Ground night={night} />
+      <Ground fill={s.c.ground} edge={s.c.edge} />
       {/* the path to camp */}
       {rects([
         [121, 66, 18, 3, night ? "#4a5a52" : "#efe1c0"],
@@ -197,15 +244,7 @@ function Camp({ night, name, hideSun, pid }: { night: boolean; name: string; hid
         [117, 74, 26, 4, night ? "#4a5a52" : "#efe1c0"],
         [115, 79, 30, 7, night ? "#4a5a52" : "#efe1c0"],
       ])}
-      {/* the tent (in the look's accent colour) */}
-      <polygon points="69,66 85,37 101,66" fill="#2d2142" shapeRendering="geometricPrecision" />
-      <polygon points="71,65 85,40 99,65" fill="var(--pink)" shapeRendering="geometricPrecision" />
-      <polygon points="78,65 85,52 92,65" fill="#ffffff" opacity="0.45" shapeRendering="geometricPrecision" />
-      <polygon points="82,65 85,57 88,65" fill={night ? "#ffd166" : "#5a2a3a"} shapeRendering="geometricPrecision" />
-      {night && <polygon points="71,65 85,40 99,65" fill="#0b0818" opacity="0.35" shapeRendering="geometricPrecision" />}
-      {night && <rect x="79" y="66" width="12" height="3" fill="#ffd166" opacity="0.25" />}
-      <rect x="84" y="35" width="2" height="3" fill="#8a5a3c" />
-      <rect x="86" y="35" width="4" height="2" fill="var(--violet)" />
+      <HomeArt home={s.home} night={night} />
       {/* lamp post */}
       {night && <rect x="96" y="56" width="18" height="12" fill="#ffe7a0" opacity="0.16" />}
       {rects([
@@ -259,16 +298,7 @@ function Camp({ night, name, hideSun, pid }: { night: boolean; name: string; hid
         [145, 74, 12, 1, night ? "#8a5a3c" : "#c98e57"],
         [145, 74, 2, 4, night ? "#a8743f" : "#d9b48a"],
       ])}
-      {/* signpost with the pet's name */}
-      {rects([
-        [175, 54, 2, 12, night ? "#4a3226" : "#8a5a3c"],
-        [166, 47, 20, 8, "#2d2142"],
-        [167, 48, 18, 6, night ? "#7a5638" : "#c98e57"],
-      ])}
-      <text x="176" y="52.6" textAnchor="middle" fontSize="3.2" fontFamily="'Press Start 2P', monospace" fill="#2d2142">
-        {name.slice(0, 7).toUpperCase()}
-      </text>
-      {night && <rect x="183" y="43" width="3" height="4" fill="#ffd166" className="sa-glow" />}
+      <Signpost night={night} name={s.name} gold={s.has("signpost")} />
       {/* a Singapore otter by the pond */}
       <rect x="178" y="73" width="16" height="7" fill={night ? "#20306a" : "#5ab8ff"} />
       <rect x="179" y="72" width="14" height="1" fill={night ? "#20306a" : "#5ab8ff"} />
@@ -307,6 +337,7 @@ function Camp({ night, name, hideSun, pid }: { night: boolean; name: string; hid
           ))}
         </g>
       )}
+      {night && s.has("fireflies") && <Fireflies />}
     </>
   );
 }
@@ -336,15 +367,13 @@ function Palm({ x, night, flip }: { x: number; night: boolean; flip?: boolean })
   );
 }
 
-function Beach({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
+function Beach({ s }: { s: Scene }) {
+  const { night, phase } = s;
   return (
     <>
-      <Sky night={night} />
-      {night && <Stars />}
-      <SunMoon night={night} hideSun={hideSun} />
-      <Clouds night={night} />
+      <Heavens s={s} tieAt={[161, 45]} />
       {/* Sentosa cable car */}
-      <line x1="40" y1="12" x2="260" y2="27" stroke="#8a7a6a" strokeWidth="0.5" shapeRendering="geometricPrecision" />
+      <line x1="0" y1="9.3" x2="260" y2="27" stroke="#8a7a6a" strokeWidth="0.5" shapeRendering="geometricPrecision" />
       <g className="sa-cable">
         {rects([
           [119, 17, 1, 2, "#8a7a6a"],
@@ -364,8 +393,8 @@ function Beach({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
         [94, 49, 2, 1, night ? "#ffd166" : "#f4f0e8"],
       ])}
       {/* sea */}
-      <rect y="51" width="260" height="15" fill={night ? "#20306a" : "#5ab8ff"} />
-      <rect y="58" width="260" height="8" fill={night ? "#1a2858" : "#4aa8ef"} />
+      <rect y="51" width="260" height="15" fill={atPhase(phase, "#5ab8ff", "#20306a")} />
+      <rect y="58" width="260" height="8" fill={atPhase(phase, "#4aa8ef", "#1a2858")} />
       <g className="sa-wave">
         {rects(
           (
@@ -382,7 +411,7 @@ function Beach({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
         )}
       </g>
       {night && rects([[180, 53, 2, 1, "#f4f0d8"], [179, 56, 3, 1, "#f4f0d8"], [180, 59, 2, 1, "#f4f0d8"]])}
-      <Ground night={night} fill={night ? "#8a7a5a" : "#f6d58e"} edge={night ? "#6d5f45" : "#e9bf6b"} />
+      <Ground fill={atPhase(phase, "#f6d58e", "#8a7a5a")} edge={atPhase(phase, "#e9bf6b", "#6d5f45")} />
       <Palm x={74} night={night} />
       <Palm x={196} night={night} flip />
       {/* umbrella and towel */}
@@ -419,6 +448,7 @@ function Beach({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
         [183, 76, 1, 3, "#ffd84d"],
         [62, 79, 2, 1, "#fff8f0"],
       ])}
+      {night && s.has("fireflies") && <Fireflies />}
     </>
   );
 }
@@ -429,12 +459,12 @@ function Beach({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
 function City({ pid }: { pid: string }) {
   return (
     <>
-      <rect width="260" height="86" fill="#2a2160" />
+      <rect y={-HEADROOM} width="260" height={86 + HEADROOM} fill="#2a2160" />
       <rect y="28" width="260" height="18" fill="#4a3a7a" />
       <rect y="44" width="260" height="10" fill="#7a4a8a" />
       <rect y="52" width="260" height="8" fill="#f08fa0" />
       <Stars n={12} />
-      <SunMoon night />
+      <SunMoon phase="night" />
       <defs>
         <pattern id={`${pid}city`} width="3" height="3" patternUnits="userSpaceOnUse">
           <rect width="3" height="3" fill="#2b2a55" />
@@ -442,8 +472,8 @@ function City({ pid }: { pid: string }) {
         </pattern>
       </defs>
       <g className="sa-laser" stroke="#a78bff" strokeWidth="0.6" opacity="0.5" shapeRendering="geometricPrecision">
-        <line x1="152" y1="35" x2="112" y2="0" />
-        <line x1="152" y1="35" x2="196" y2="0" />
+        <line x1="152" y1="35" x2="96" y2={-HEADROOM} />
+        <line x1="152" y1="35" x2="213.6" y2={-HEADROOM} />
       </g>
       <g fill={`url(#${pid}city)`}>
         {blocks([
@@ -510,7 +540,7 @@ function City({ pid }: { pid: string }) {
           [114, 61, 2, 1, "#ffd166"],
         ])}
       </g>
-      <Ground night fill="#3b3554" edge="#8a7a9a" />
+      <Ground fill="#3b3554" edge="#8a7a9a" />
       <g fill="#2a2540">
         {[70, 90, 110, 130, 150, 170, 190].map((x) => (
           <rect key={x} x={x} y="66" width="1" height="20" />
@@ -533,14 +563,12 @@ function City({ pid }: { pid: string }) {
 // ---------------------------------------------------------------------------
 // Sakura Park → Gardens by the Bay: the Flower Dome, Supertrees and the skyway, cherry blossoms
 // ---------------------------------------------------------------------------
-function Gardens({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
+function Gardens({ s }: { s: Scene }) {
+  const { night, phase } = s;
   const trunk = night ? "#3a3448" : "#6d6a7a";
   return (
     <>
-      <Sky night={night} top={night ? undefined : "#ffd6ea"} bottom={night ? undefined : "#fff4f9"} />
-      {night && <Stars />}
-      <SunMoon night={night} hideSun={hideSun} />
-      <Clouds night={night} />
+      <Heavens s={phase === "day" ? { ...s, c: { ...s.c, sky: ["#ffd6ea", "#ffe0ef", "#ffeaf4", "#fff4f9"] } } : s} tieAt={[196, 46]} />
       {/* Flower Dome */}
       {rects([
         [62, 48, 34, 2, night ? "#7fb8e0" : "#d9f0ff"],
@@ -564,7 +592,7 @@ function Gardens({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
           ], night ? "sa-glow" : undefined)}
         </g>
       ))}
-      <Ground night={night} fill={night ? undefined : "#9be39b"} edge={night ? undefined : "#6fcf7a"} />
+      <Ground fill={night ? s.c.ground : atPhase(phase, "#9be39b", s.c.ground)} edge={night ? s.c.edge : atPhase(phase, "#6fcf7a", s.c.edge)} />
       {/* cherry blossoms */}
       {[
         [64, 40],
@@ -600,6 +628,7 @@ function Gardens({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
           <rect key={x} x={x} y="-4" width="2" height="2" className="sa-petal" style={{ animationDelay: `${-i * 1.7}s`, animationDuration: `${8 + (i % 3) * 2}s` }} />
         ))}
       </g>
+      {night && s.has("fireflies") && <Fireflies />}
     </>
   );
 }
@@ -610,7 +639,7 @@ function Gardens({ night, hideSun }: { night: boolean; hideSun?: boolean }) {
 function Moon() {
   return (
     <>
-      <rect width="260" height="86" fill="#0f0c22" />
+      <rect y={-HEADROOM} width="260" height={86 + HEADROOM} fill="#0f0c22" />
       <rect width="260" height="40" fill="#1a1640" />
       <Stars />
       <g className="sa-shoot">
@@ -629,7 +658,7 @@ function Moon() {
         [42, 53, 26, 3, "#b5b1c8"],
         [184, 57, 60, 5, "#a9a5bf"],
       ])}
-      <Ground night fill="#c9c6d8" edge="#a9a5bf" />
+      <Ground fill="#c9c6d8" edge="#a9a5bf" />
       {rects([
         [84, 72, 12, 3, "#a9a5bf"],
         [85, 72, 10, 1, "#8f8ba6"],
@@ -678,22 +707,52 @@ function Moon() {
   );
 }
 
-const SCENES: Record<string, (p: { night: boolean; name: string; hideSun: boolean; pid: string }) => ReactElement> = {
-  meadow: ({ night, name, hideSun, pid }) => <Camp night={night} name={name} hideSun={hideSun} pid={pid} />,
-  beach: ({ night, hideSun }) => <Beach night={night} hideSun={hideSun} />,
+/** Extra sky above the drawings, so a two-storey home fits under the speech bubble (also on a phone). */
+const HEADROOM = 14;
+
+const SCENES: Record<string, (s: Scene) => ReactElement> = {
+  meadow: (s) => <Camp s={s} />,
+  beach: (s) => <Beach s={s} />,
   city: ({ pid }) => <City pid={pid} />,
-  sakura: ({ night, hideSun }) => <Gardens night={night} hideSun={hideSun} />,
+  sakura: (s) => <Gardens s={s} />,
   space: () => <Moon />,
 };
 
-/** A Camp backdrop. `name` goes on the campsite's signpost; `hideSun` for looks with their own lights. */
-export function SceneArt({ scene, night, name = "", hideSun = false }: { scene: string; night: boolean; name?: string; hideSun?: boolean }) {
+/** Scenes where it's always night, whatever the clock says. */
+export const alwaysNight = (scene: string) => scene === "space" || scene === "city";
+
+/**
+ * A Camp backdrop. `phase` is the time of day; `name` goes on the campsite's signpost; `home` and `extras`
+ * are what your level has brought; `dim` takes the glare off a daytime sky in dark mode.
+ */
+export function SceneArt({
+  scene,
+  phase = "day",
+  look = "original",
+  name = "",
+  home = "tent",
+  extras = [],
+  dim = false,
+}: {
+  scene: string;
+  phase?: Phase;
+  look?: ThemeId;
+  name?: string;
+  home?: string;
+  extras?: string[];
+  dim?: boolean;
+}) {
   const draw = SCENES[scene] ?? SCENES.meadow;
+  const p = alwaysNight(scene) ? "night" : phase;
+  const c = skyColors(look, p);
   // each drawing gets its own pattern ids (several scenes can be on screen at once)
   const pid = `sa${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
-    <svg className="scene-art" viewBox="0 0 260 86" preserveAspectRatio="xMidYMax slice" shapeRendering="crispEdges" aria-hidden="true">
-      {draw({ night, name, hideSun, pid })}
+    <svg className="scene-art" viewBox={`0 ${-HEADROOM} 260 ${86 + HEADROOM}`} preserveAspectRatio="xMidYMax slice" shapeRendering="crispEdges" aria-hidden="true">
+      {/* (the Lunar New Year look hangs its own lanterns where the sun would be) */}
+      {draw({ phase: p, night: p === "night", c, name, hideSun: look === "cny", pid, home, has: (x) => extras.includes(x) })}
+      {c.wash && <rect y={-HEADROOM} width="260" height={86 + HEADROOM} fill={c.wash} opacity={c.washOpacity} />}
+      {dim && p !== "night" && <rect y={-HEADROOM} width="260" height={86 + HEADROOM} fill="#0b0818" opacity="0.25" />}
     </svg>
   );
 }

@@ -13,18 +13,7 @@ import { doneOn, fmt, relDay, valueOn, weekCount } from "../util";
 import { parseImages } from "../media";
 import { Gallery, IconOrEmoji, LinkButton } from "./Media";
 import { Rich } from "./Rich";
-import { Field, Modal, RewardChips } from "./ui";
-
-function questStreak(log: { quest_id: number; date: string }[], qid: number, date: string) {
-  const days = new Set(log.filter((l) => l.quest_id === qid).map((l) => l.date));
-  let n = 0;
-  let d = days.has(date) ? date : addDays(date, -1);
-  while (days.has(d)) {
-    n++;
-    d = addDays(d, -1);
-  }
-  return n;
-}
+import { Field, Modal, RewardChips, useSolo } from "./ui";
 
 export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?: () => void }) {
   const { state, act, busy: storeBusy } = useGame();
@@ -47,7 +36,7 @@ export function QuestRow({ q, date, onEdit }: { q: Quest; date: string; onEdit?:
   const complete = (qty?: number) => run(() => act(`quests/${q.id}/complete`, { date, qty }));
   const undo = () => run(() => act(`quests/${q.id}/undo`, { date: q.type === "todo" ? undefined : date }));
   const bad = q.type === "habit" && q.polarity < 0;
-  const streak = q.type === "daily" ? questStreak(state.log, q.id, date) : 0;
+  const streak = q.streak ?? 0;
   const threshold = q.metric_value ?? metric?.target;
   const repeat = parseRepeat(q.repeat_rule);
 
@@ -299,12 +288,12 @@ export function LogValue({ metric, date, onClose, fixedDay = false }: { metric: 
     if (!add) setV(current !== null ? String(current) : "");
   }, [add, day, current]);
   const closedDay = day <= state.closed;
-  const save = async (val: number | null, mode?: string) => {
-    try {
+  const solo = useSolo();
+  const save = (val: number | null, mode?: string) =>
+    void solo(async () => {
       await act(`metrics/${metric.key}/log`, { date: day, value: val, mode });
       onClose();
-    } catch {}
-  };
+    });
   const label = day === state.today ? t("today") : day === addDays(state.today, -1) ? t("yesterday") : prettyDate(day);
   return (
     <Modal
@@ -327,7 +316,7 @@ export function LogValue({ metric, date, onClose, fixedDay = false }: { metric: 
       }
     >
       {!fixedDay && (
-        <Field label={t("Day")}>
+        <Field group label={t("Day")}>
           <div className="row wrap" style={{ gap: 6 }}>
             <input className="input" type="date" max={state.today} value={day} onChange={(e) => e.target.value && e.target.value <= state.today && setDay(e.target.value)} style={{ maxWidth: 180 }} aria-label={t("Day")} />
             {[state.today, addDays(state.today, -1)].map((d) => (

@@ -9,6 +9,7 @@ import schema4 from "./schema/0004_todo_priority.sql?raw";
 import schema5 from "./schema/0005_repeats.sql?raw";
 import schema6 from "./schema/0006_lockin.sql?raw";
 import schema7 from "./schema/0007_grace_clock.sql?raw";
+import schema8 from "./schema/0008_world.sql?raw";
 import { importAll, type Backup } from "./backup";
 import { all, first } from "./db";
 import { DoDb, splitSql } from "./do-db";
@@ -20,7 +21,7 @@ import type { TemplateContent } from "./seed";
 import { seedAll } from "./seeding";
 
 /** Character database schema, applied in order. Only ever append. */
-const SCHEMA = [schema1, schema2, schema3, schema4, schema5, schema6, schema7];
+const SCHEMA = [schema1, schema2, schema3, schema4, schema5, schema6, schema7, schema8];
 
 /** Config tables that "copy setup from another character" brings across (no progress). */
 const CONFIG_TABLES = ["metrics", "quests", "shop_items", "vouchers", "achievements", "goals", "milestones"] as const;
@@ -36,6 +37,7 @@ export interface CharacterSummary {
   eyes: string;
   hat: string | null;
   face: string | null;
+  wear: string | null;
   ap: number;
   hp: number;
   streak: number;
@@ -179,6 +181,12 @@ export class CharacterDO extends DurableObject {
       case "export-config": {
         const out: Record<string, unknown[]> = {};
         for (const t of CONFIG_TABLES) out[t] = await all(db, `SELECT * FROM ${t}`);
+        // Setup only: finished to-dos stay behind, and so do pictures (they live in this character's own storage).
+        const finished = new Set((await all<{ id: number }>(db, "SELECT quest_id AS id FROM quest_log")).map((r) => r.id));
+        out.quests = (out.quests as Record<string, unknown>[])
+          .filter((q) => !(q.type === "todo" && finished.has(q.id as number)))
+          .map((q) => ({ ...q, repeat_of: null }));
+        for (const t of CONFIG_TABLES) out[t] = (out[t] as Record<string, unknown>[]).map((r) => ("images" in r ? { ...r, images: null } : r));
         // goals copy as fresh (not done, no rewards); milestones unticked
         out.goals = (out.goals as Record<string, unknown>[]).map((g) => ({ ...g, status: "active", completed_at: null, rewarded_season: null, progress: 0 }));
         out.milestones = (out.milestones as Record<string, unknown>[]).map((m) => ({ ...m, done_at: null }));
@@ -201,6 +209,7 @@ export class CharacterDO extends DurableObject {
           eyes: s.pet_eyes,
           hat: s.hat,
           face: s.face,
+          wear: s.wear,
           ap: ctx.before.ap,
           hp: ctx.player.hp,
           streak: ctx.player.streak,

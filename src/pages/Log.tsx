@@ -1,9 +1,10 @@
 // Adventure log: every AP/XP/HP change this season, with undo (void) and manual adjustments.
-import { useState } from "react";
-import { prettyDate } from "../../shared/dates";
+// The headings are game days (what an entry counts for); each line shows the real date and time it was made.
+import { Fragment, useMemo, useState } from "react";
+import { prettyDate, storedWhen } from "../../shared/dates";
 import { N, t } from "../i18n";
 import { useGame } from "../store";
-import { Field, HelpLink, Modal, Panel, Seg } from "../components/ui";
+import { Field, HelpLink, Modal, Panel, Seg, useSolo } from "../components/ui";
 import { fmt } from "../util";
 
 type Filter = "all" | "earn" | "spend" | "penalty";
@@ -22,14 +23,23 @@ export default function Log() {
   const { state, act } = useGame();
   const [filter, setFilter] = useState<Filter>("all");
   const [adj, setAdj] = useState(false);
-  const rows = state.ledger.filter((l) =>
-    filter === "all"
-      ? true
-      : filter === "earn"
-        ? l.ap > 0 || l.xp > 0
-        : filter === "spend"
-          ? l.kind === "spend" || (l.source === "shop" && l.ap < 0)
-          : l.kind === "penalty" || l.kind === "faint" || l.hp < 0,
+  const tz = state.settings.timezone;
+  const rows = useMemo(
+    () =>
+      state.ledger
+        .filter((l) =>
+          filter === "all"
+            ? true
+            : filter === "earn"
+              ? l.ap > 0 || l.xp > 0
+              : filter === "spend"
+                ? l.kind === "spend" || (l.source === "shop" && l.ap < 0)
+                : l.kind === "penalty" || l.kind === "faint" || l.hp < 0,
+        )
+        // newest day first, newest entry first within it: something ticked today for yesterday belongs under
+        // yesterday, instead of starting a second heading for the same day
+        .sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1)),
+    [state.ledger, filter],
   );
   let lastDate = "";
   return (
@@ -52,14 +62,17 @@ export default function Log() {
             value={filter}
             onChange={setFilter}
           />
-          <span className="small muted">{t("latest {n} entries", { n: state.ledger.length })}</span>
+          <span className="small muted">
+            {t("latest {n} entries", { n: state.ledger.length })} · {tz === "Asia/Singapore" ? t("Singapore time") : tz}
+          </span>
         </div>
         <div className="list">
           {rows.map((l) => {
             const head = l.date !== lastDate;
             lastDate = l.date;
             return (
-              <div key={l.id}>
+              // (a Fragment, not a div: the row styles need the row directly inside the list)
+              <Fragment key={l.id}>
                 {head && (
                   <div className="px-font tiny muted" style={{ padding: "12px 0 4px" }}>
                     {prettyDate(l.date)}
@@ -71,6 +84,8 @@ export default function Log() {
                     <div className="tiny muted">
                       {KINDS[l.kind] ? t(KINDS[l.kind]) : l.kind}
                       {l.crit ? ` · ${t("critical")}` : ""}
+                      {" · "}
+                      <span className="log-when">{storedWhen(l.ts, tz)}</span>
                     </div>
                   </div>
                   <div className="num small" style={{ textAlign: "right", minWidth: 70 }}>
@@ -89,7 +104,7 @@ export default function Log() {
                     </button>
                   )}
                 </div>
-              </div>
+              </Fragment>
             );
           })}
         </div>
@@ -105,6 +120,7 @@ function Adjust({ onClose }: { onClose: () => void }) {
   const [xp, setXp] = useState("");
   const [hp, setHp] = useState("");
   const [desc, setDesc] = useState("");
+  const solo = useSolo();
   return (
     <Modal
       title={t("± Manual adjustment")}
@@ -117,9 +133,7 @@ function Adjust({ onClose }: { onClose: () => void }) {
           <button
             className="btn good"
             onClick={() =>
-              act("ledger/adjust", { ap: Number(ap) || 0, xp: Number(xp) || 0, hp: Number(hp) || 0, description: desc })
-                .then(onClose)
-                .catch(() => {})
+              void solo(() => act("ledger/adjust", { ap: Number(ap) || 0, xp: Number(xp) || 0, hp: Number(hp) || 0, description: desc }).then(onClose))
             }
           >
             {t("Apply")}

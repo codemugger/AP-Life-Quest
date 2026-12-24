@@ -1,4 +1,5 @@
 // Shapes exchanged between the Worker API and the UI.
+import type { FestivalId } from "./festive";
 import type { Rarity } from "./levels";
 import type { Settings } from "./rules";
 
@@ -13,6 +14,9 @@ export type Fx =
   | { t: "fainted"; ap_lost: number }
   | { t: "revived" }
   | { t: "hat"; hat: string }
+  | { t: "kept"; festival: FestivalId; items: string[] }
+  | { t: "skill"; area: string; level: number }
+  | { t: "postcard"; card: Postcard }
   | { t: "boss"; title: string; boss: string; won: boolean }
   | { t: "goal"; title: string; emoji: string }
   | { t: "obligation"; id: number; item: string; emoji: string; price: number; date: string }
@@ -61,6 +65,7 @@ export interface Quest {
   created_at: string;
   images: string | null;
   link: string | null;
+  streak?: number; // dailies: due days in a row that were done (worked out by the server)
 }
 
 export interface QuestLog {
@@ -350,6 +355,8 @@ export interface Player {
   promise_streak: number;
   best_promise_streak: number;
   fast_started_at: number | null;
+  /** quests left that pay the welcome-back bonus */
+  welcome_left: number;
   ap: number;
   xp: number;
   level: number;
@@ -360,6 +367,64 @@ export interface Player {
   mult: number;
   earned_today: number;
   month_earned: number;
+}
+
+/** A year of the garden: [date, grade (shared/garden.ts), quests done]. */
+export interface Garden {
+  year: number;
+  first_year: number;
+  last_year: number;
+  days: [string, number, number][];
+}
+
+export interface Skill {
+  area: string;
+  xp: number;
+  /** quests done, and XP this week */
+  quests: number;
+  week: number;
+  level: number;
+  into: number;
+  needed: number;
+}
+
+/** How the pet looked on a postcard. */
+export interface PostcardPet {
+  stage: number;
+  species: string;
+  color: string;
+  eyes: string;
+  hat: string | null;
+  face: string | null;
+  wear: string | null;
+}
+
+export interface Postcard {
+  week: string;
+  place: string;
+  light: string;
+  pet: PostcardPet | null;
+}
+
+export interface PostcardAlbum {
+  cards: Postcard[];
+  /** this week so far: its Monday, Monday to Sunday grades (null = not yet), good days, days needed */
+  week: string;
+  grades: (number | null)[];
+  good: number;
+  need: number;
+  /** this week has already earned its card */
+  earned: boolean;
+}
+
+/** The festival that's on today, and this week's quests towards keeping its items. */
+export interface Festive {
+  id: FestivalId;
+  /** last day this week that counts */
+  to: string;
+  done: number;
+  need: number;
+  kept: boolean;
 }
 
 export interface GameState {
@@ -392,6 +457,7 @@ export interface GameState {
   notes: NoteRef[];
   /** Big 3 promises for yesterday and today */
   promises: Promise3[];
+  festive: Festive | null;
 }
 
 export interface Promise3 {

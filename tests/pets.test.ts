@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { COSMETICS, EYES, evolvesAt, formName, SPECIES, STAGES } from "../shared/levels";
-import { artProblems, buildPet, isPetColor, petSize, type Mood } from "../shared/petgrid";
+import { artProblems, buildPet, isPetColor, isWide, petSize, type Mood } from "../shared/petgrid";
 
 const MOODS: Mood[] = ["happy", "content", "meh", "sad", "fainted", "sleep", "blink"];
 const HATS = [null, "headband", ...COSMETICS.filter((c) => c.slot === "hat").map((c) => c.id)];
 const FACES = [null, ...COSMETICS.filter((c) => c.slot === "face").map((c) => c.id)];
+const WEAR = COSMETICS.filter((c) => c.slot === "wear").map((c) => c.id);
 // every letter the renderer has a colour for (src/sprites.tsx BASE + body/egg colours)
 const ONLY_KNOWN = /^[.okwprtygGRBVvPnsSTbdlcKfFe]+$/;
 
@@ -35,6 +36,29 @@ describe("pets", () => {
                 const ok = g.every((r) => r.length === w) && ONLY_KNOWN.test(g.join(""));
                 if (!ok) expect(g, `${sp.id} stage ${stage} ${mood} ${eyes} ${hat} ${face}`).toBe("even rows of known letters");
               }
+  }, 60_000);
+
+  it("dresses every form of every pet in every outfit, with any hat, without covering its eyes", () => {
+    expect(WEAR.length).toBeGreaterThanOrEqual(8);
+    const eyes = (rows: string[], cut: number) => rows.map((r) => r.slice(cut, r.length - cut)).filter((r) => r.includes("kw") || r.includes("wk")).length;
+    for (const sp of SPECIES)
+      for (let stage = 0; stage < STAGES.length; stage++)
+        for (const wear of WEAR)
+          for (const hat of HATS) {
+            const bare = buildPet(stage, "content", hat, { species: sp.id });
+            const g = buildPet(stage, "content", hat, { species: sp.id, wear });
+            const w = g[0].length;
+            const label = `${sp.id} stage ${stage} ${wear} ${hat}`;
+            // capes, wings and backpacks widen the drawing by the same amount on both sides, so the pet stays put
+            const pad = (w - bare[0].length) / 2;
+            const ok =
+              g.every((r) => r.length === w) &&
+              ONLY_KNOWN.test(g.join("")) &&
+              g.join() !== bare.join() &&
+              (isWide(wear) ? pad > 0 && Number.isInteger(pad) : pad === 0) &&
+              eyes(g, pad) >= Math.min(1, eyes(bare, 0));
+            if (!ok) expect(g, label).toBe("even rows, known letters, visible, centred, eyes clear");
+          }
   }, 60_000);
 
   it("grows with each evolution", () => {

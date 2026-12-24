@@ -37,6 +37,7 @@ export default function Body() {
   const [edit, setEdit] = useState<Partial<Metric> | null>(null);
   const [logFor, setLogFor] = useState<Metric | null>(null);
   const [table, setTable] = useState<string | null>(null);
+  const shown = state.metrics.find((m) => m.key === table); // (none, or its tracker was just deleted)
   const [importFor, setImportFor] = useState<Metric | null>(null);
   // the whole weight history (the game state only carries the last ~400 days)
   const lastWeigh = wSeries.length ? wSeries[wSeries.length - 1].date + wSeries[wSeries.length - 1].value : "";
@@ -213,7 +214,7 @@ export default function Body() {
               );
             })}
         </div>
-        {table && <HistoryTable metric={state.metrics.find((m) => m.key === table)!} />}
+        {shown && <HistoryTable metric={shown} />}
         {state.metrics.some((m) => !m.active) && (
           <details className="fold" style={{ marginTop: 8 }}>
             <summary className="small">{t("Hidden trackers")}</summary>

@@ -1,5 +1,5 @@
 // Reusable pixel UI pieces.
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { WEEKDAY_SHORT, weekdayShort } from "../../shared/dates";
 import { t } from "../i18n";
 import { EMOJI_SUGGEST } from "../util";
@@ -145,13 +145,68 @@ export function Empty({ emoji, children }: { emoji: string; children: ReactNode 
   );
 }
 
-export function Field({ label, help, children }: { label: ReactNode; help?: ReactNode; children: ReactNode }) {
-  return (
-    <label className="field">
+/**
+ * A labelled form field. `group` = it holds several buttons or boxes: tapping the label of a normal field
+ * goes to its input, but here it would press the first button.
+ */
+export function Field({ label, help, group = false, children }: { label: ReactNode; help?: ReactNode; group?: boolean; children: ReactNode }) {
+  const inside = (
+    <>
       <span>{label}</span>
       {children}
       {help && <span className="help">{help}</span>}
-    </label>
+    </>
+  );
+  return group ? (
+    <div className="field" role="group" aria-label={typeof label === "string" ? label : undefined}>
+      {inside}
+    </div>
+  ) : (
+    <label className="field">{inside}</label>
+  );
+}
+
+/** Does one thing at a time: a double tap or a second Enter while it's still busy is ignored. */
+export function useSolo() {
+  const on = useRef(false);
+  return useCallback(async (fn: () => Promise<unknown>) => {
+    if (on.current) return;
+    on.current = true;
+    try {
+      await fn();
+    } catch {
+      /* the error is already on screen */
+    } finally {
+      on.current = false;
+    }
+  }, []);
+}
+
+/** A clock time that saves once you're done with it (the picker reports every turn of the wheel). */
+export function TimeInput({ value, onSave, label }: { value: string; onSave: (v: string) => void; label: string }) {
+  const [v, setV] = useState(value);
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const save = useRef(() => {});
+  save.current = () => {
+    clearTimeout(wait.current);
+    wait.current = undefined;
+    if (v && v !== value) onSave(v);
+  };
+  useEffect(() => setV(value), [value]);
+  useEffect(() => () => void (wait.current && save.current()), []);
+  return (
+    <input
+      className="input day-pick"
+      type="time"
+      value={v}
+      onChange={(e) => {
+        setV(e.target.value);
+        clearTimeout(wait.current);
+        wait.current = setTimeout(() => save.current(), 1500);
+      }}
+      onBlur={() => (save.current(), !v && setV(value))}
+      aria-label={label}
+    />
   );
 }
 

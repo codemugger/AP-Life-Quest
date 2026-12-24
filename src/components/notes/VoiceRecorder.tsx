@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { uploadMedia } from "../../api";
 import { useFx } from "../../fx";
 import { t } from "../../i18n";
+import { holdMusic } from "../../music";
 import { Modal } from "../ui";
 import { AudioPlayer, clock } from "./AudioPlayer";
 
@@ -31,6 +32,17 @@ export function VoiceRecorder({ onDone, onClose }: { onDone: (media: number, dur
     },
     [clip],
   );
+
+  // no background music in your recording
+  useEffect(() => holdMusic(), []);
+
+  // closed while the phone was still asking about the microphone: don't leave it on
+  const gone = useRef(false);
+  const asking = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
 
   // timer + level meter while recording
   useEffect(() => {
@@ -69,12 +81,18 @@ export function VoiceRecorder({ onDone, onClose }: { onDone: (media: number, dur
       fx.error(t("This browser can't record audio. Try picking an audio file instead."));
       return;
     }
+    if (asking.current) return;
+    asking.current = true;
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
+      if (gone.current) return;
       fx.error(t("Microphone access was blocked. Allow it in your browser settings and try again."));
       return;
+    } finally {
+      asking.current = false;
     }
+    if (gone.current) return stopAll();
     const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type));
     const r = new MediaRecorder(stream.current, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 48_000 });
     const parts: Blob[] = [];

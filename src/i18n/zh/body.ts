@@ -45,6 +45,7 @@ const zh: Record<string, string> = {
   "Used for BMI": "用来算BMI",
   "Birthday (MM-DD)": "生日（月-日）",
   "Unlocks birthday voucher rules": "解锁生日优惠券规则",
+  "A birthday looks like 03-27: the month, then the day": "生日要写成03-27这样：先月后日",
   "e.g. 03-27": "例如 03-27",
   Timezone: "时区",
   "Save profile": "保存资料",
@@ -55,6 +56,11 @@ const zh: Record<string, string> = {
   "🌙 Night": "🌙 夜间",
   "🕗 On a schedule": "🕗 按时间切换",
   "8-bit sound effects": "8-bit音效",
+  "Background music": "背景音乐",
+  Volume: "音量",
+  "♪ Starts with your next tap": "♪ 下一次点击后开始播放",
+  "The songs aren't on this server.": "这个服务器上没有歌曲。",
+  "⏭ Next song": "⏭ 下一首",
   "Tip: 🎀 Wardrobe on the Camp scene changes hats, colours and scenes.": "提示：营地画面的🎀 衣橱可以换帽子、颜色和场景。",
   "🎲 Game rules": "🎲 游戏规则",
   "Tune the difficulty. Quest rewards and penalties are edited on each quest; shop prices on each item.":
@@ -327,6 +333,13 @@ const zh: Record<string, string> = {
   "BMI uses your height in Settings → Profile ({h} m). Weight goals keep their current starting weight.":
     "BMI用的是「设置 → 个人资料」里的身高（{h} m）。体重目标保留现在的起始体重。",
   "Couldn't find a sheet in that workbook": "这个工作簿里找不到工作表",
+
+  // ---- v3: the Camp sky (src/components/LookPicker.tsx) ----
+  "Camp sky": "营地天空",
+  "Day or night at Camp matches the app's light or dark mode.": "营地的白天或夜晚跟着应用的浅色或深色模式。",
+  "Sunrise, day, sunset and night at Camp follow the real time where you are.": "营地的日出、白天、日落和夜晚跟着你所在地的真实时间。",
+  "Follows the clock": "跟着时钟",
+  "Matches light and dark": "跟着浅色和深色",
 };
 
 export default zh;

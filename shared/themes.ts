@@ -347,6 +347,24 @@ const BASE_TOKENS = {
   dark: { "--bg": "#17142b", "--bg-dot": "#2a2550", "--pink-l": "#4b2443", "--violet-l": "#352c70", "--xp-track": "#2f2763" },
 };
 
+/** `t` of the way from colour a to colour b (both "#rrggbb"). */
+export function mixHex(a: string, b: string, t: number) {
+  return mix(a, b, t);
+}
+
+/** Camp's colours for a look, by daylight and by night (the base design's where a look sets none). */
+export function skyTokens(theme: ThemeId) {
+  const c: Tokens = {
+    "--sky-top": "#8fd3ff", "--sky-bottom": "#ffe8f3", "--ground": "#7ad37a", "--ground-d": "#4fae5a", "--pink": "#ff8fc1",
+    ...NIGHT_DEFAULT,
+    ...(theme === "original" ? {} : THEME_TOKENS[theme].light),
+  };
+  return {
+    top: c["--sky-top"], bottom: c["--sky-bottom"], ground: c["--ground"], groundD: c["--ground-d"], accent: c["--pink"],
+    nightTop: c["--night-top"], nightBottom: c["--night-bottom"], nightGround: c["--night-ground"], nightGroundD: c["--night-ground-d"],
+  };
+}
+
 function mix(a: string, b: string, t: number) {
   const [x, y] = [rgb(a), rgb(b)];
   return `#${x.map((v, i) => Math.round((v + (y[i] - v) * t) * 255).toString(16).padStart(2, "0")).join("")}`;
