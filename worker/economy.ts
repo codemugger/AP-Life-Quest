@@ -87,7 +87,7 @@ export async function purchase(
 
   const price = priceOf(item, qty, voucher);
   const bal = (await totals(ctx)).ap;
-  if (price.total > bal) throw bad(`Not enough AP — need ${price.total}, you have ${bal}`);
+  if (price.total > 0 && price.total > bal) throw bad(`Not enough AP — need ${price.total}, you have ${bal}`);
 
   const desc =
     `${item.emoji} ${item.name}${qty !== 1 ? ` ×${qty}` : ""}` +

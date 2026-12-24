@@ -292,12 +292,17 @@ h1, h2, h3 { margin: 0; font-weight: 700; }
   border-radius: 0;
   -webkit-appearance: none;
 }
-textarea.input { min-height: 80px; resize: vertical; font-family: ui-monospace, monospace; font-size: 14px; }
+/* (16 px at least in every box you type in: an iPhone zooms the page into anything smaller) */
+textarea.input { min-height: 80px; resize: vertical; font-family: ui-monospace, monospace; font-size: 16px; }
 .input:focus { outline: 3px solid var(--violet); outline-offset: 3px; }
-label.field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink-2); margin-bottom: 10px; }
-label.field .help { font-size: 12px; color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink-2); margin-bottom: 10px; }
+.field .help { font-size: 12px; color: var(--muted); }
 .check { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; margin: 6px 0 10px; }
 .check input { flex: none; width: 22px; height: 22px; accent-color: var(--violet); }
+.music-box { margin: -4px 0 12px 32px; }
+.music-box .range { flex: 1; min-width: 0; height: 32px; accent-color: var(--violet); }
+.music-box .music-vol { width: 44px; text-align: right; }
+.log-when { white-space: nowrap; }
 
 /* ---------- bars ---------- */
 .bar {
@@ -637,6 +642,9 @@ label.field .help { font-size: 12px; color: var(--muted); }
 .list { display: flex; flex-direction: column; }
 .list > .li { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 2px dashed var(--grid); }
 .list > .li:last-child { border-bottom: 0; }
+/* a row with several controls: on a phone they move under the text instead of squashing it */
+.list > .li.wrap { flex-wrap: wrap; }
+.list > .li.wrap > .grow { flex-basis: 240px; }
 .voided { text-decoration: line-through; opacity: 0.5; }
 .pos { color: var(--good); }
 .neg { color: var(--bad); }
@@ -934,7 +942,7 @@ img.media.px-art { image-rendering: pixelated; }
 .quad-empty { padding: 4px 6px; }
 
 /* --- v2.5: Quick log day, Big 3, history import --- */
-.input.day-pick { width: auto; max-width: 152px; min-height: 32px; padding: 2px 6px; font-size: 14px; margin: 0; }
+.input.day-pick { width: auto; max-width: 164px; min-height: 32px; padding: 2px; font-size: 16px; margin: 0; }
 .chip.promise { background: var(--violet-l); }
 .big3-chip { text-decoration: none; font-size: 11px; padding: 1px 6px; }
 .big3-row { display: flex; flex-direction: column; gap: 2px; }

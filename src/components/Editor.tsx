@@ -249,6 +249,7 @@ function specs(s: GameState): Record<string, Spec> {
         else if (_rt === "metric_week_sum" || _rt === "metric_total") rule = { t: _rt, metric: _rm, min: n };
         else if (_rt === "metric_recent" || _rt === "metric_latest") rule = { t: _rt, metric: _rm, max: n };
         else if (_rt === "metric_ema") rule = { t: _rt, metric: _rm, period: 30, max: n };
+        if (d.limit_type === "once") rest.limit_count = 1; // (the box is hidden, so an old number would stay)
         return { ...rest, rule, scope_values: d.scope === "categories" ? _cats : d.scope === "items" ? _items.map(Number) : null };
       },
     },
@@ -302,7 +303,7 @@ function specs(s: GameState): Record<string, Spec> {
         { k: "target_date", label: t("Target date"), type: "date" },
         { k: "mode", label: t("Progress from"), type: "select", options: [["milestones", t("🚩 Milestones checklist")], ["metric", t("📈 A tracker reaching a value")], ["manual", t("🎚️ Manual %")]] },
         { k: "metric_key", label: t("Tracker"), type: "select", options: [["", "—"], ...metricOpts], show: (d) => d.mode === "metric" },
-        { k: "start_value", label: t("Start value"), type: "number", step: "any", help: t("Empty = your first logged value"), show: (d) => d.mode === "metric" },
+        { k: "start_value", label: t("Start value"), type: "number", step: "any", help: t("Empty = where you are now (your latest value)"), show: (d) => d.mode === "metric" },
         { k: "target_value", label: t("Target value"), type: "number", step: "any", show: (d) => d.mode === "metric" },
         { k: "progress", label: t("Progress %"), type: "number", show: (d) => d.mode === "manual" },
         { k: "ap", label: t("AP reward"), type: "number" },
@@ -438,6 +439,9 @@ export function Editor({ entity, row, onClose }: { entity: string; row?: Record<
   );
 }
 
+/** Fields made of several buttons or boxes. */
+const GROUPS = new Set<F["type"]>(["multi", "emoji", "images", "days", "repeat"]);
+
 function FieldInput({ f, value, onChange }: { f: F; value: any; onChange: (v: any) => void }) {
   const today = useGame().state.today;
   if (f.type === "bool")
@@ -531,7 +535,7 @@ function FieldInput({ f, value, onChange }: { f: F; value: any; onChange: (v: an
       );
   }
   return (
-    <Field label={f.label} help={f.help}>
+    <Field label={f.label} help={f.help} group={GROUPS.has(f.type)}>
       {input}
     </Field>
   );

@@ -4,6 +4,7 @@ import "@fontsource/press-start-2p/400.css";
 import "./styles.css";
 import "./fonts.css";
 import App from "./App";
+import { Boundary } from "./components/Boundary";
 import { deviceLang, LangRoot, loadLang } from "./i18n";
 
 // Keep the app shell on the device so it opens fast (game data is never cached by it).
@@ -17,7 +18,9 @@ void (lang === "en" ? Promise.resolve() : loadLang(lang).catch(() => {})).then((
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <LangRoot>
-        <App />
+        <Boundary outer>
+          <App />
+        </Boundary>
       </LangRoot>
     </StrictMode>,
   ),

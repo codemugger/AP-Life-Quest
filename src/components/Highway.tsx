@@ -400,7 +400,7 @@ function SiteEditor({ link, all, onClose, onSaved }: { link: HighwayLink | null;
       <Field label={t("Address")} help={url && "error" in check ? t(check.error) : t("Opens in a new window when you tap it.")}>
         <input className="input" type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
       </Field>
-      <Field label={t("Icon")}>
+      <Field group label={t("Icon")}>
         <div className="seg-ctl">
           {(
             [
@@ -441,11 +441,11 @@ function SiteEditor({ link, all, onClose, onSaved }: { link: HighwayLink | null;
           <input ref={file} type="file" accept="image/*" className="hide" onChange={(e) => (upload(e.target.files?.[0]), (e.target.value = ""))} />
         </div>
       )}
-      <Field label={mode === "emoji" ? t("Emoji") : t("Emoji (shown if there's no picture)")}>
+      <Field group label={mode === "emoji" ? t("Emoji") : t("Emoji (shown if there's no picture)")}>
         <EmojiInput value={emoji} onChange={setEmoji} />
       </Field>
       {link && all.length > 1 && (
-        <Field label={t("Position")}>
+        <Field group label={t("Position")}>
           <div className="row">
             <button type="button" className="btn sm" disabled={busy || idx <= 0} onClick={() => move(-1)}>
               {t("◀ Earlier")}

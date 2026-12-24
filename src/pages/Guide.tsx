@@ -331,7 +331,7 @@ const CHAPTERS: Chapter[] = [
   {
     id: "looks",
     emoji: "🎨",
-    title: "Seasonal looks and fonts",
+    title: "Seasonal looks, fonts and music",
     body: () => (
       <ul>
         <li>
@@ -360,6 +360,10 @@ const CHAPTERS: Chapter[] = [
           <b>🌐 Language</b>: Settings → 🎨 Look & sound → 🌐 Language · 语言 switches the app between English and 简体中文 (Singapore). Your own notes and names stay
           as you wrote them.
         </li>
+        <li>
+          <b>🎵 Background music</b> (same panel): the Shop has its own song, and every other section starts a random one. Untick it to mute, drag the volume, or
+          tap ⏭ Next song. It starts with your first tap, and goes quiet while you record or play a voice memo.
+        </li>
       </ul>
     ),
   },
@@ -369,7 +373,7 @@ const CHAPTERS: Chapter[] = [
     title: "The log (undo anything)",
     body: () => (
       <p>
-        Every AP, XP and HP change is a line in the Log. ↩ Void reverses one (quests, purchases, penalties). ± Adjust adds a manual correction with a reason. A
+        Every AP, XP and HP change is a line in the Log, with the date and time it happened. ↩ Void reverses one (quests, purchases, penalties). ± Adjust adds a manual correction with a reason. A
         voided faint gives you your streak back.
       </p>
     ),

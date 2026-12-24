@@ -18,6 +18,14 @@ interface Entity {
   protect?: (row: Record<string, unknown>) => string | null;
 }
 
+/** The same for shop items and vouchers: past purchases stay in the Log, under a negative id. */
+const RETIRE_ITEM = [
+  "DELETE FROM obligations WHERE status = 'open' AND item_id = ?",
+  "UPDATE obligations SET item_id = -item_id WHERE item_id = ?",
+  "UPDATE item_uses SET item_id = -item_id WHERE item_id = ?",
+  "UPDATE purchases SET item_id = -item_id WHERE item_id = ?",
+];
+
 /**
  * A quest deleted forever keeps its history (log, stats, exports) under a negative id. Ids get
  * reused by SQLite, so otherwise a new quest could take the id and inherit old completions.
@@ -113,6 +121,7 @@ export const ENTITIES: Record<string, Entity> = {
       sort: I,
       images: IMG,
     },
+    onDelete: RETIRE_ITEM,
   },
   vouchers: {
     table: "vouchers",
@@ -133,6 +142,7 @@ export const ENTITIES: Record<string, Entity> = {
       sort: I,
       images: IMG,
     },
+    onDelete: ["UPDATE purchases SET voucher_id = -voucher_id WHERE voucher_id = ?"],
   },
   achievements: {
     table: "achievements",
@@ -329,9 +339,19 @@ function entity(name: string) {
   return ENTITIES[name];
 }
 
+/**
+ * Where a new tracker goal starts when no start was given: the latest value. Not the first one ever:
+ * with years of imported history that can already be past the target, and the goal would win itself at once.
+ * (Nothing logged yet: it stays empty and the first value logged becomes the start.)
+ */
+const startNow = async (ctx: Ctx, key: unknown) =>
+  (await first<{ value: number }>(ctx.db, "SELECT value FROM metric_values WHERE metric_key = ? ORDER BY date DESC LIMIT 1", key))?.value ?? null;
+
 export async function createRow(ctx: Ctx, name: string, body: Record<string, unknown>) {
   const e = entity(name);
   const row = clean(e, body, true);
+  if (e.table === "metrics" && (await first(ctx.db, "SELECT 1 AS x FROM metrics WHERE key = ?", row.key))) throw bad("Another tracker already uses that key");
+  if (e.table === "goals" && row.mode === "metric" && row.metric_key && (row.start_value ?? null) === null) row.start_value = await startNow(ctx, row.metric_key);
   if (e.table === "quests" && !row.created_at) row.created_at = ctx.today;
   // a repeating to-do without a date is due on its first occurrence from today
   const rep = e.table === "quests" && row.type === "todo" ? parseRepeat(row.repeat_rule) : null;
@@ -351,6 +371,14 @@ export async function updateRow(ctx: Ctx, name: string, pk: string, body: Record
   const e = entity(name);
   const row = clean(e, body, false);
   if (e.pk === "key") delete row.key; // primary keys of trackers never change
+  if (e.table === "goals" && row.start_value === null && (row.metric_key || row.mode === "metric")) {
+    // clearing the start, or pointing the goal at a (different) tracker, starts it from now; a goal that never
+    // had one keeps counting from its first value
+    const cur = await first<{ mode: string; metric_key: string | null; start_value: number | null }>(ctx.db, "SELECT mode, metric_key, start_value FROM goals WHERE id = ?", pk);
+    const mode = row.mode ?? cur?.mode;
+    const key = row.metric_key ?? cur?.metric_key;
+    if (mode === "metric" && key && (cur?.mode !== "metric" || cur.metric_key !== key || cur.start_value !== null)) row.start_value = await startNow(ctx, key);
+  }
   const cols = Object.keys(row);
   if (!cols.length) return;
   const res = await stmt(

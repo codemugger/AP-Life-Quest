@@ -56,7 +56,7 @@ import { isClockTime } from "../../shared/dates";
 import { isPalette, THEME_CHOICES, type ThemeChoice } from "../../shared/themes";
 import { buildState } from "../state";
 
-export const VERSION = "2.11.0";
+export const VERSION = "2.12.0";
 
 type GameEnv = { Bindings: { DB: D1Database; VAPID?: Vapid | null; CHAR_ID?: string | null } };
 type C = Context<GameEnv>;
@@ -83,6 +83,7 @@ const RANGES: Record<string, [number, number]> = {
   promise_max: [1, 5],
   promise_bonus: [0, 2],
   promise_hp: [0, 50],
+  music_volume: [0, 100],
 };
 
 const SLOT_OF: Record<string, Slot> = { hat: "hat", face: "face", scene: "scene" };
@@ -371,11 +372,11 @@ gameApp.post("/api/media", async (c) => {
 gameApp.get("/api/media/:id", async (c) => {
   // Pictures never change, so an ETag lets the browser re-check access cheaply (304) on every view,
   // instead of keeping them readable from cache after logging out.
-  const etag = `"m${id(c)}"`;
-  if (c.req.header("if-none-match") === etag) {
-    const exists = await first(c.env.DB, "SELECT 1 AS ok FROM media WHERE id = ?", id(c));
-    if (exists) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "private, no-cache" } });
-  }
+  // (The upload time is part of it: a deleted picture's id can be given to a new one.)
+  const known = await first<{ size: number; created_at: string }>(c.env.DB, "SELECT size, created_at FROM media WHERE id = ?", id(c));
+  if (!known) throw notFound("Picture not found");
+  const etag = `"m${id(c)}-${known.size}-${known.created_at.replace(/\D/g, "")}"`;
+  if (c.req.header("if-none-match") === etag) return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "private, no-cache" } });
   const row = await first<{ mime: string; data: ArrayBuffer }>(c.env.DB, "SELECT mime, data FROM media WHERE id = ?", id(c));
   if (!row || !MAGIC[row.mime]) throw notFound("Picture not found");
   const headers: Record<string, string> = {
@@ -445,8 +446,8 @@ gameApp.delete("/api/snapshots/:id", async (c) => {
   return c.json({ ok: true });
 });
 gameApp.get("/api/export", async (c) => {
-  const json = await exportJson(c.env.DB);
-  c.header("Content-Disposition", `attachment; filename="ap-life-quest-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+  const [json, ctx] = [await exportJson(c.env.DB), await loadCtx(c.env.DB)];
+  c.header("Content-Disposition", `attachment; filename="ap-life-quest-backup-${ctx.today}.json"`);
   c.header("Content-Type", "application/json; charset=utf-8");
   return c.body(json);
 });
@@ -478,6 +479,11 @@ gameApp.post("/api/reset/factory", async (c) => {
     pet_color: s.pet_color,
     pet_species: s.pet_species,
     pet_eyes: s.pet_eyes,
+    // how the app talks and sounds is about you, not the game
+    lang: s.lang,
+    sound: s.sound,
+    music: s.music,
+    music_volume: s.music_volume,
   };
   await factoryReset(c.env.DB, keep, { notes: !!b.notes });
   return c.json({ ok: true, fx: [{ t: "toast", msg: `Factory reset complete${b.notes ? "" : " (your notebook was kept)"}. A save point was made first.`, emoji: "💥" }] });

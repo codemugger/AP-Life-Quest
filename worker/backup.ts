@@ -318,6 +318,8 @@ export async function seasonReset(ctx: Ctx, name: string) {
     stmt(db, "UPDATE sprints SET status = 'cancelled' WHERE status = 'active'"),
     // Finished to-dos stay finished: archive them so they don't look open-but-unclickable.
     stmt(db, "UPDATE quests SET active = 0 WHERE type = 'todo' AND active = 1 AND id IN (SELECT quest_id FROM quest_log)"),
+    // Promises still open belong to the old season: let them go, so today's can be made again.
+    stmt(db, "DELETE FROM promises WHERE date > ?", ctx.closed),
   ]);
   ctx.season = id;
   ctx.seasonStart = ctx.today;
@@ -327,6 +329,7 @@ export async function seasonReset(ctx: Ctx, name: string) {
     revive_progress: 0,
     streak: 0,
     best_streak: 0,
+    promise_streak: 0,
     fast_started_at: null,
     last_processed: ctx.closed,
     rewarded_level: 1,

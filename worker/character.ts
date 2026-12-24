@@ -179,6 +179,12 @@ export class CharacterDO extends DurableObject {
       case "export-config": {
         const out: Record<string, unknown[]> = {};
         for (const t of CONFIG_TABLES) out[t] = await all(db, `SELECT * FROM ${t}`);
+        // Setup only: finished to-dos stay behind, and so do pictures (they live in this character's own storage).
+        const finished = new Set((await all<{ id: number }>(db, "SELECT quest_id AS id FROM quest_log")).map((r) => r.id));
+        out.quests = (out.quests as Record<string, unknown>[])
+          .filter((q) => !(q.type === "todo" && finished.has(q.id as number)))
+          .map((q) => ({ ...q, repeat_of: null }));
+        for (const t of CONFIG_TABLES) out[t] = (out[t] as Record<string, unknown>[]).map((r) => ("images" in r ? { ...r, images: null } : r));
         // goals copy as fresh (not done, no rewards); milestones unticked
         out.goals = (out.goals as Record<string, unknown>[]).map((g) => ({ ...g, status: "active", completed_at: null, rewarded_season: null, progress: 0 }));
         out.milestones = (out.milestones as Record<string, unknown>[]).map((m) => ({ ...m, done_at: null }));

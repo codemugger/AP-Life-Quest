@@ -1,6 +1,7 @@
 // AP Life Quest service worker: keeps the app itself (page, scripts, styles, fonts) on the device so
 // it opens fast, even on a weak signal. Game data (/api/…) and pictures are never cached here.
 const CACHE = "aplq-shell-v1";
+const MUSIC = "aplq-music-v1"; // songs already heard, kept by src/music.ts
 const MAX_FILES = 150;
 const NET_WAIT_MS = 2500;
 
@@ -9,7 +10,7 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+      for (const key of await caches.keys()) if (key !== CACHE && key !== MUSIC) await caches.delete(key);
       await self.clients.claim();
     })(),
   );
@@ -24,13 +25,16 @@ self.addEventListener("fetch", (event) => {
   else if (req.mode === "navigate") event.respondWith(networkFirst(req));
 });
 
+/** A build file that's gone from the server is answered with the app's page: never keep that under the file's name. */
+const isPage = (res) => (res.headers.get("content-type") || "").includes("text/html");
+
 /** Build files have unique names, so a cached copy is always the right one. */
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req);
-  if (hit) return hit;
+  if (hit && !isPage(hit)) return hit;
   const res = await fetch(req);
-  if (res.ok) {
+  if (res.ok && !isPage(res)) {
     await cache.put(req, res.clone());
     trim(cache);
   }

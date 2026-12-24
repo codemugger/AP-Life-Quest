@@ -2,6 +2,7 @@
 // Journal entries (notes in a "journal" binder) feed the 📔 Journal tracker, which auto-completes
 // the journal quest and powers the writing trophies, so writing is part of the game.
 import { emptyDoc, MAX_DOC_CHARS, NOTE_COLORS, NOTE_FONTS, NOTEBOOK_COLORS, PAPERS, REPEATS, sanitizeDoc, summarize } from "../shared/notedoc";
+import { nextReminder } from "../shared/dates";
 import type { Fx } from "../shared/types";
 import { all, bad, first, HttpError, insertStmt, notFound, run, stmt } from "./db";
 import { finalize, loadCtx, setMetric, type Ctx } from "./game";
@@ -236,21 +237,14 @@ export async function duplicateNote(db: D1Database, id: number): Promise<NoteRes
   return { data: await getNote(db, r!.id), dates: day && n.words ? [day] : [] };
 }
 
-const STEP: Record<string, (d: Date) => void> = {
-  daily: (d) => d.setUTCDate(d.getUTCDate() + 1),
-  weekly: (d) => d.setUTCDate(d.getUTCDate() + 7),
-  monthly: (d) => d.setUTCMonth(d.getUTCMonth() + 1),
-};
-
 /** "Done" on a reminder: repeating ones move to their next time, others are cleared. */
 export async function reminderDone(db: D1Database, id: number): Promise<NoteResult> {
   const n = await first<{ remind_at: string | null; remind_repeat: string | null }>(db, "SELECT remind_at, remind_repeat FROM notes WHERE id = ?", id);
   if (!n) throw notFound("Note not found");
   let next: string | null = null;
-  if (n.remind_at && n.remind_repeat && STEP[n.remind_repeat]) {
-    const d = new Date(n.remind_at);
-    for (let i = 0; i < 2000 && d.getTime() <= Date.now(); i++) STEP[n.remind_repeat](d);
-    next = d.toISOString();
+  if (n.remind_at && n.remind_repeat) {
+    const at = nextReminder(Date.parse(n.remind_at), n.remind_repeat, Date.now(), (await loadCtx(db)).s.timezone);
+    next = at === null ? null : new Date(at).toISOString();
   }
   await run(db, "UPDATE notes SET remind_at = ? WHERE id = ?", next, id);
   return { data: await noteCard(db, id) };

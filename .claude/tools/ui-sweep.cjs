@@ -74,7 +74,7 @@ const OK = new Set(
 
   const textScan = () => {
     const out = [];
-    const skip = (el) => el.closest("[contenteditable], .ProseMirror, textarea, script, style, .pc-q, .pc-orig, .pc-quote, .sr-only, svg");
+    const skip = (el) => el.closest("[contenteditable], .ProseMirror, textarea, script, style, .pc-q, .pc-orig, .pc-quote, .song-title, .sr-only, svg");
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let n;
     while ((n = walk.nextNode())) {
@@ -120,13 +120,16 @@ const OK = new Set(
         if (r === "") await page.reload();
         await page.waitForTimeout(r === "" ? 1500 : 900);
         for (let i = 0; i < 6; i++) {
-          const btn = page.locator(".celebrate button, .modal button:has-text('Not today'), .modal button:has-text('不是今天')").first();
+          const btn = page.locator(".celebrate button, .modal button:has-text('Not today'), .modal button:has-text('今天不了')").first();
           if (await btn.count()) await btn.click().catch(() => {});
           else break;
           await page.waitForTimeout(150);
         }
         const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         if (over > 1) findings.push(`${tag}: sideways overflow ${over}px`);
+        // list rows only get their layout directly inside a .list (the Log once wrapped them and fell apart)
+        const loose = await page.evaluate(() => [...document.querySelectorAll(".li")].filter((x) => getComputedStyle(x).display !== "flex").length);
+        if (loose) findings.push(`${tag}: ${loose} list rows without their row layout`);
         if (theme === "day") {
           const texts = await page.evaluate(textScan);
           for (const s of texts) {

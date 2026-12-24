@@ -36,7 +36,7 @@ export function LookPicker() {
   );
   return (
     <>
-      <Field label={t("Season & festival theme")} help={cur ? t(cur.blurb) : undefined}>
+      <Field group label={t("Season & festival theme")} help={cur ? t(cur.blurb) : undefined}>
         <div className="look-grid">
           {tile("auto", "📅", t("Auto"), swatches(autoNow.id, palette, dark), choice === "auto", () => set({ look: "auto" }), t("Follows the calendar (now: {name})", { name: t(autoNow.name) }))}
           {THEMES.map((th) => tile(th.id, th.emoji, t(th.name), swatches(th.id as ThemeId, palette, dark), choice === th.id, () => set({ look: th.id }), t(th.blurb)))}
@@ -52,6 +52,7 @@ export function LookPicker() {
       )}
       {current === "original" && (
         <Field
+          group
           label={t("{theme}'s colours", { theme: cur ? t(cur.name) : "" })}
           help={t("Each palette is tuned for light and dark mode. Your own colour gets matching shades so text stays easy to read.")}
         >

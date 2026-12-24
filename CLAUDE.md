@@ -5,6 +5,7 @@ Excel reward system. Owner: Anson (Singapore). Invite-only: the owner plus peopl
 person has private characters. Used mainly on an iPhone (home-screen PWA) and a Windows laptop.
 
 **Current version: v2.11.0** (Simplified Chinese for Singapore + chat with your pet), shipped 2026-12-17.
+**Waiting for "merge and ship": v2.12.0** (soundtrack, times in the Log, a big bug-fix round) on `feature/soundtrack-log-times`.
 Update this line, "Release history" and "Open items" every time you ship.
 
 ## Read these instead of re-exploring
@@ -36,13 +37,14 @@ Update this line, "Release history" and "Open items" every time you ship.
 
 ## Commands
 
-`npm run dev` (http://localhost:5173) · `npm run typecheck` · `npx vitest run` (96 unit tests) · `npm run build` ·
-`npm run test:api` (≈230 e2e checks, see below) · `npm run deploy` (check → build → D1 migrate → deploy) ·
+`npm run dev` (http://localhost:5173) · `npm run typecheck` · `npx vitest run` (115 unit tests) · `npm run build` ·
+`npm run test:api` (261 e2e checks, see below) · `npm run deploy` (check → build → D1 migrate → deploy) ·
 `npm run versions` / `npm run rollback`. Full list: README §16.
 
 ## Hard rules (never break)
 
 - **Access:** the app stays private to the owner and invited people. Keep the invite-only model, and don't weaken auth, CSRF or the security headers.
+- **Never commit or make public:** the songs (`Soundtrack/`, copied to `public/api/music/`). They're other people's music: git-ignored, and served only after the login check.
 - **Never commit:** `.dev.vars`, `*.xlsx` (the owner's legacy spreadsheets in the repo root), `backups/`, `.env` or any personal health records (weights, BMI). Secrets live only in Cloudflare secrets or `.dev.vars`.
 - **Privacy:** never send the owner's email or personal details to outside services. No work data in the app or the repo.
 - **Database changes are additive only:** add tables or columns with defaults; never drop or rename (keeps code rollback safe).
@@ -107,6 +109,10 @@ Update this line, "Release history" and "Open items" every time you ship.
   - Choices: Classic (Jersey 10, default), Pixel Smooth, Rounded, Hyperlegible, Phone's own and Handwritten. Titles can be pixel or "same as text".
   - Rejected as hard to read: Pixelify Sans, DotGothic16, VT323, Handjet, Lexend.
 - **Pets:** hand-drawn evolutions, picked from Shiba, Penguin, Cat, Bear and Red panda (plus blob, bunny and dino).
+- **Music (v2.12):**
+  - `122. Shop BGM` plays only in the Shop, and nothing else plays there. Every other section starts a random song (a shuffled bag, so no quick repeats). ☰ More keeps the current one.
+  - On by default at 40%, muted in Settings, separate from sound effects. On an iPhone it follows the silent switch.
+- **Log (v2.12):** date and time on every line, in the player's timezone (Singapore). Old entries have times too (`ledger.ts` is UTC).
 - **Language (v2.11):** English or Simplified Chinese written for Singapore readers (万字 = 4D, 多多 = TOTO, 宵夜, 上载, 电邮, 应用 = app). Starter items show in Chinese on screen but are saved in English. The user's own notes and names are never translated.
 - **Pet chat (v2.11):**
   - 💬 Chat sits beside 🎀 Wardrobe on the Camp stage. The pet answers: body stats (weight, BMI, calories today, 30-day EMA), week/month trends, today's urgent to-dos, a quote of the day, and a random 4D or TOTO quick pick.
@@ -132,6 +138,11 @@ Update this line, "Release history" and "Open items" every time you ship.
 ## Non-obvious code facts
 
 - Quest ids are `INTEGER PRIMARY KEY`, so they get reused. Deleting a quest forever moves its log/promise/ledger refs to a negative id (`RETIRE_QUEST` in crud).
+- Deleting a shop item or voucher works the same way (`RETIRE_ITEM`): history moves to a negative id, so a new item never inherits it.
+- `ledger.ts` is UTC text without a zone: show it with `storedWhen` or `storedDate` (`shared/dates.ts`), never `new Date(ts)`.
+- **Pages** load with `lazyPage` and sit in a `Boundary` (`src/components/Boundary.tsx`). The server answers a missing build file with `index.html` and status 200, so `sw.js` must never cache HTML under a file name.
+- **Forms:** `Field` is a `<label>`: a tap anywhere in it presses its first button. Use `<Field group>` around chips and button groups. Buttons that save go through `useSolo` (`ui.tsx`), so a double tap saves once.
+- **Music** (`src/music.ts`): iPhones ignore `<audio>.volume`, so it plays through a Web Audio gain. Anything that records or plays audio must call `holdMusic()`. On the Vite dev server an encoded address (`/%61pi/music/…`) skips the login check; the production build answers 401.
 - D1 returns BLOB columns as number arrays: convert with `Uint8Array.from` (see `worker/highway.ts`).
 - The Miniflare dev proxy on Windows breaks the next request if a POST body is left unread. The middleware drains bodies; keep that.
 - After any `vite build`, `.wrangler/deploy/config.json` redirects wrangler to the built config. Stale builds can carry an old database id.
@@ -158,6 +169,7 @@ Update this line, "Release history" and "Open items" every time you ship.
   ```
   The suite needs a fresh DB each run, claims the owner (`anson` / `owner-password-123`, dev only) and ends with 2FA off.
 - **Visual sweep:** `.claude/tools/ui-sweep.cjs` (see its header) needs playwright-core installed in a scratch folder plus Microsoft Edge (`channel: "msedge"`). Run it after `test:api` on the same scratch server. It reports leftover English, unfilled `{slots}`, sideways overflow and console errors, and saves screenshots.
+  - `last_character` is per account: two browser scripts on one server switch each other's character. Run EN and ZH one after the other, or on two servers with their own databases.
 - **Run Playwright from PowerShell.** Edge failed to launch from Bash once and took the dev server down with it.
 - **Web Push test:** `launchPersistentContext(dir, { channel: "msedge" })` + `grantPermissions(["notifications"])`, then check `registration.getNotifications()`. Normal contexts are incognito and have no Push API.
 - **Playwright and ProseMirror:** Playwright types faster than ProseMirror syncs its selection, so add small waits.
@@ -183,9 +195,11 @@ Update this line, "Release history" and "Open items" every time you ship.
 | v2.9.0 | 2026-11-25 | Choosable app fonts |
 | v2.10.0 | 2026-12-14 | 30-day EMA planner + custom EMA bands |
 | v2.11.0 | 2026-12-17 | Simplified Chinese (Singapore) + pet chat |
+| v2.12.0 | not shipped yet | Soundtrack, times in the Log, bug-fix round |
 
 ## Open items
 
 - Live phone reminders need the owner to run `npm run push-keys` once (still pending).
-- README §16 still says "198 end-to-end API checks" (it's ≈230 now).
-- No feature is queued: ask Anson what's next.
+- v2.12.0 waits for Anson's test and "merge and ship". After shipping, open the live `/api/music/title.mp3`, `/api/music/title` and `/%61pi/music/title.mp3` without logging in: each must give 401 or the app's page, never a song.
+- Music on a real iPhone hasn't been tested by Claude (no device).
+- Ten looks and levelling ideas are proposed on a page ("AP Life Quest ideas"), waiting for Anson's picks. Suggested first: a home that grows, trail map, year garden, shopkeeper.

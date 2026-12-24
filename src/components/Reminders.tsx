@@ -1,11 +1,11 @@
 // Settings → Phone reminders: real notifications (Web Push) for this character: a morning brief,
 // an evening check on promises and deadlines, and note reminders.
 import { useEffect, useState } from "react";
-import { prettyDate } from "../../shared/dates";
+import { prettyDate, storedDate } from "../../shared/dates";
 import { api, g } from "../api";
 import { t, tx } from "../i18n";
 import { useGame } from "../store";
-import { HelpLink, Panel } from "./ui";
+import { HelpLink, Panel, TimeInput } from "./ui";
 
 interface Device {
   id: number;
@@ -66,6 +66,7 @@ export function PhoneReminders() {
   }, []);
   const set = (patch: Record<string, unknown>) => act("settings", patch, "PUT").catch(() => {});
   const mine = info?.devices.find((d) => d.endpoint === here);
+  const day = (ts: string) => prettyDate(storedDate(ts, s.timezone));
 
   const turnOn = async () => {
     if (!info?.key) return;
@@ -119,7 +120,7 @@ export function PhoneReminders() {
           <span className="tiny muted"> · {help}</span>
         </span>
       </label>
-      {!!s[k] && <input className="input day-pick" type="time" value={s[k]} onChange={(e) => e.target.value && set({ [k]: e.target.value })} aria-label={t("{label} time", { label })} />}
+      {!!s[k] && <TimeInput value={s[k]} onSave={(v) => set({ [k]: v })} label={t("{label} time", { label })} />}
     </div>
   );
 
@@ -192,8 +193,8 @@ export function PhoneReminders() {
                   {d.label ?? t("Device")} {d.endpoint === here && <span className="chip">{t("this one")}</span>}
                   <div className="tiny muted">
                     {d.last_ok
-                      ? t("added {date} · last delivered {last}", { date: prettyDate(d.created_at.slice(0, 10)), last: prettyDate(d.last_ok.slice(0, 10)) })
-                      : t("added {date}", { date: prettyDate(d.created_at.slice(0, 10)) })}
+                      ? t("added {date} · last delivered {last}", { date: day(d.created_at), last: day(d.last_ok) })
+                      : t("added {date}", { date: day(d.created_at) })}
                   </div>
                 </span>
                 <button className="btn xs danger" disabled={busy} onClick={() => turnOff(d)} aria-label={t("Turn off reminders for {name}", { name: d.label ?? t("device") })}>

@@ -1,6 +1,7 @@
 // Export a character's data as an Excel workbook (.xlsx) or a .zip of CSV files, built in the
 // browser from the full backup. Loaded on demand (Settings → Export).
 import { strToU8, zipSync } from "fflate";
+import { dateInTz, storedDate, storedMs } from "../shared/dates";
 import { bmi } from "../shared/health";
 import { sanitizeDoc, summarize } from "../shared/notedoc";
 import { priorityOf } from "../shared/priority";
@@ -33,8 +34,27 @@ export interface Period {
   to: string;
 }
 
+/** The player's timezone (Singapore if a hand-edited backup has a wrong one). */
+function zone(v: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: String(v) });
+    return String(v);
+  } catch {
+    return "Asia/Singapore";
+  }
+}
+
 /** Turns the backup's tables into friendly sheets (only rows inside `period` for dated sheets). */
 function buildSheets(t: Record<string, Row[]>, period: Period | null = null): Sheet[] {
+  // Moments are stored in UTC; the sheets show them on the player's own clock, "2026-12-25 13:06"
+  const settings = Object.fromEntries((t.settings ?? []).map((r) => [r.key, json(r.value, r.value)]));
+  const tz = zone(settings.timezone);
+  const when = (ts: unknown) => {
+    if (typeof ts !== "string" || Number.isNaN(storedMs(ts))) return "";
+    const at = new Date(storedMs(ts));
+    return `${dateInTz(at, tz)} ${new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at)}`;
+  };
+  const dayOf = (ts: unknown) => when(ts).slice(0, 10);
   const inP = (v: unknown) => {
     if (!period) return true;
     const s = typeof v === "string" ? v.slice(0, 10) : "";
@@ -42,7 +62,6 @@ function buildSheets(t: Record<string, Row[]>, period: Period | null = null): Sh
   };
   /** something spanning a..b touches the period */
   const overlaps = (a?: string | null, b?: string | null) => !period || (!!a && a.slice(0, 10) <= period.to && (b ?? a).slice(0, 10) >= period.from);
-  const settings = Object.fromEntries((t.settings ?? []).map((r) => [r.key, json(r.value, r.value)]));
   const seasons = new Map((t.seasons ?? []).map((s) => [s.id, s.name]));
   const quests = new Map((t.quests ?? []).map((q) => [q.id, q]));
   const metrics = [...(t.metrics ?? [])].sort((a, b) => a.sort - b.sort);
@@ -113,13 +132,13 @@ function buildSheets(t: Record<string, Row[]>, period: Period | null = null): Sh
     },
     {
       name: "AP ledger",
-      head: ["Date", "Time (UTC)", "Season", "Kind", "What", "AP", "XP", "HP", "Balance", "Source", "Voided"],
+      head: ["Date", `Time (${tz})`, "Season", "Kind", "What", "AP", "XP", "HP", "Balance", "Source", "Voided"],
       widths: [12, 18, 12, 10, 48, 8, 8, 8, 10, 12, 8],
       // the running balance counts everything before the period too, so it matches the game
       rows: ledger
         .map((l): [string, Cell[]] => {
           if (!l.voided && l.season_id === settings.current_season) bal += l.ap;
-          return [l.date, [d(l.date), l.ts, seasons.get(l.season_id) ?? l.season_id, l.kind, l.description, l.ap, l.xp, l.hp, l.voided || l.season_id !== settings.current_season ? null : bal, l.source, l.voided ? "yes" : ""]];
+          return [l.date, [d(l.date), when(l.ts), seasons.get(l.season_id) ?? l.season_id, l.kind, l.description, l.ap, l.xp, l.hp, l.voided || l.season_id !== settings.current_season ? null : bal, l.source, l.voided ? "yes" : ""]];
         })
         .filter(([date]) => inP(date))
         .map(([, row]) => row),
@@ -169,12 +188,12 @@ function buildSheets(t: Record<string, Row[]>, period: Period | null = null): Sh
     },
     {
       name: "Trophies",
-      head: ["Trophy", "Tier", "Description", "Unlocked (UTC)", "Season"],
+      head: ["Trophy", "Tier", "Description", `Unlocked (${tz})`, "Season"],
       widths: [30, 10, 44, 20, 12],
       // everything: all trophies (unlocked or not); a period: the ones unlocked in it
       rows: (t.achievements ?? []).flatMap((a) => {
-        const got = unlocks.filter((u) => u.achievement_id === a.id && inP(u.unlocked_at));
-        if (got.length) return got.map((u) => [`${a.emoji} ${a.name}`, a.tier, a.description, u.unlocked_at, seasons.get(u.season_id) ?? u.season_id]);
+        const got = unlocks.filter((u) => u.achievement_id === a.id && inP(dayOf(u.unlocked_at)));
+        if (got.length) return got.map((u) => [`${a.emoji} ${a.name}`, a.tier, a.description, when(u.unlocked_at), seasons.get(u.season_id) ?? u.season_id]);
         return period ? [] : [[`${a.emoji} ${a.name}`, a.tier, a.description, "", ""]];
       }),
     },
@@ -186,13 +205,13 @@ function buildSheets(t: Record<string, Row[]>, period: Period | null = null): Sh
     },
     {
       name: "Notes",
-      head: ["Notebook", "Title", "Journal date", "Mood", "Labels", "Words", "Created (UTC)", "Edited (UTC)", "Archived", "In trash", "Text"],
+      head: ["Notebook", "Title", "Journal date", "Mood", "Labels", "Words", `Created (${tz})`, `Edited (${tz})`, "Archived", "In trash", "Text"],
       widths: [14, 30, 12, 6, 20, 7, 18, 18, 8, 8, 80],
       // a period: notes written, edited or dated (journal) in it
-      rows: [...(t.notes ?? [])].filter((n) => inP(n.journal_date) || inP(n.created_at) || inP(n.updated_at)).map((n) => {
+      rows: [...(t.notes ?? [])].filter((n) => inP(n.journal_date) || inP(dayOf(n.created_at)) || inP(dayOf(n.updated_at))).map((n) => {
         const text = summarize(sanitizeDoc(json(n.doc, null))).text;
         const labelNames = json<number[]>(n.labels, []).map((id) => labels.get(id)).filter(Boolean).join(", ");
-        return [notebooks.get(n.notebook_id), n.title, d(n.journal_date), n.mood, labelNames, n.words, n.created_at, n.updated_at, n.archived ? "yes" : "", n.trashed_at ? "yes" : "", text];
+        return [notebooks.get(n.notebook_id), n.title, d(n.journal_date), n.mood, labelNames, n.words, when(n.created_at), when(n.updated_at), n.archived ? "yes" : "", n.trashed_at ? "yes" : "", text];
       }),
     },
     {

@@ -135,7 +135,7 @@ function BuyModal({ item, onClose, onBought }: { item: ShopItem; onClose: () => 
   const voucher = state.vouchers.find((v) => v.id === vid) ?? null;
   const q = Math.max(0.25, Number(qty) || 1);
   const price = priceOf(item, q, voucher);
-  const afford = price.total <= state.player.ap;
+  const afford = price.total <= 0 || price.total <= state.player.ap; // (free is free, even in the red)
   const needsHonour = !!voucher?.condition && !voucher.rule;
   const doBuy = async () => {
     try {

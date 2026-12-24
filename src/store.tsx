@@ -1,9 +1,11 @@
 // Game state store: loads/refreshes state, runs actions and hands their effects to the FX layer.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DEFAULT_SETTINGS } from "../shared/rules";
 import type { Fx, GameState } from "../shared/types";
 import { api, ApiError, g, getCharacter, readCache, writeCache } from "./api";
 import { useFx } from "./fx";
 import { localizeState, t, useLang } from "./i18n";
+import { setMusic } from "./music";
 import { setSoundEnabled } from "./sound";
 
 interface Store {
@@ -18,6 +20,12 @@ interface Store {
 }
 
 const Ctx = createContext<Store | null>(null);
+
+function applyAudio(s: GameState["settings"]) {
+  setSoundEnabled(s.sound);
+  // (a save from before v2.12, kept on this device, has no music settings yet)
+  setMusic(s.music ?? DEFAULT_SETTINGS.music, s.music_volume ?? DEFAULT_SETTINGS.music_volume);
+}
 
 export function useGame() {
   const s = useContext(Ctx);
@@ -75,7 +83,7 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
       }
       const s = await api<GameState>(g("state"));
       setState(s);
-      setSoundEnabled(s.settings.sound);
+      applyAudio(s.settings);
       setError(null);
       if (reports.length) fx.play(reports, localizeState(s));
     } catch (e) {
@@ -97,16 +105,20 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [load]);
 
-  // keep logDate valid as days roll over
+  // A new day starts on "today". (Yesterday stays open during the grace hours, so without this an app left
+  // open overnight, or opened from its saved copy, would quietly go on logging for yesterday.)
+  const dayRef = useRef("");
   useEffect(() => {
-    if (state && !state.editable.includes(logDate)) setLogDate(state.today);
+    if (!state) return;
+    if (state.today !== dayRef.current || !state.editable.includes(logDate)) setLogDate(state.today);
+    dayRef.current = state.today;
   }, [state, logDate]);
 
   const refresh = useCallback(async () => {
     try {
       const s = await api<GameState>(g("state"));
       setState(s);
-      setSoundEnabled(s.settings.sound);
+      applyAudio(s.settings);
     } catch (e) {
       handleErr(e);
     }
@@ -119,7 +131,7 @@ export function GameProvider({ children, onLoggedOut }: { children: (loading: bo
         const r = await api<{ fx?: Fx[]; data?: unknown }>(g(path), { method: method ?? "POST", body: body ?? {} });
         const s = await api<GameState>(g("state"));
         setState(s);
-        setSoundEnabled(s.settings.sound);
+        applyAudio(s.settings);
         if (r.fx?.length) fx.play(r.fx, localizeState(s));
         return r.data;
       } catch (e) {

@@ -61,6 +61,7 @@ export interface Quest {
   created_at: string;
   images: string | null;
   link: string | null;
+  streak?: number; // dailies: due days in a row that were done (worked out by the server)
 }
 
 export interface QuestLog {

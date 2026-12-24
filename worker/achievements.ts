@@ -2,7 +2,7 @@
 import { addDays, weekStart } from "../shared/dates";
 import { bmi } from "../shared/health";
 import { levelInfo, type Rarity } from "../shared/levels";
-import { all, one, rows, stmt } from "./db";
+import { all, notFound, one, rows, stmt } from "./db";
 import { chestStmt, ledgerStmt, type Ctx } from "./game";
 
 export interface Stats {
@@ -206,15 +206,17 @@ export async function claimAchievement(ctx: Ctx, id: number) {
     .prepare("SELECT id, name, emoji, rule, tier, ap, xp FROM achievements WHERE id = ?")
     .bind(id)
     .first<{ id: number; name: string; emoji: string; rule: string; tier: string; ap: number; xp: number }>();
-  if (!a) throw new Error("Achievement not found");
+  if (!a) throw notFound("Achievement not found");
   const done = await ctx.db
     .prepare("SELECT 1 FROM achievement_unlocks WHERE achievement_id = ? AND season_id = ?")
     .bind(id, ctx.season)
     .first();
   if (done) return;
+  const chest = TIER_CHEST[a.tier];
   await ctx.db.batch([
     stmt(ctx.db, "INSERT INTO achievement_unlocks (achievement_id, season_id) VALUES (?,?)", id, ctx.season),
     ledgerStmt(ctx, { kind: "bonus", ap: a.ap, xp: a.xp, source: "achievement", ref_id: id, description: `🏆 ${a.name}`, fx: false }),
+    ...(chest ? [chestStmt(ctx, chest, `Achievement: ${a.name}`)] : []),
   ]);
   ctx.fx.push({ t: "achievement", name: a.name, emoji: a.emoji, tier: a.tier, ap: a.ap });
 }

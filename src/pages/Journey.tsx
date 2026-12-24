@@ -8,7 +8,7 @@ import { Editor } from "../components/Editor";
 import { Gallery, IconOrEmoji, LinkButton, MediaImg } from "../components/Media";
 import { Rich } from "../components/Rich";
 import { parseImages } from "../media";
-import { Bar, Empty, HelpLink, Modal, Panel, Tabs } from "../components/ui";
+import { Bar, Empty, HelpLink, Modal, Panel, Tabs, useSolo } from "../components/ui";
 import { fmt, latest, relDay } from "../util";
 
 type Tab = "goals" | "sprints" | "events";
@@ -109,13 +109,13 @@ function GoalCard({ g, open }: { g: Goal; open: Open }) {
   const metric = g.metric_key ? state.metrics.find((m) => m.key === g.metric_key) : undefined;
   const now = g.metric_key ? latest(state, g.metric_key)?.value : undefined;
   const claimable = g.mode !== "metric" && g.pct >= 100;
-  const addMilestone = async () => {
-    if (!ms.trim()) return;
-    try {
+  const solo = useSolo();
+  const addMilestone = () =>
+    void solo(async () => {
+      if (!ms.trim()) return;
       await act("data/milestones", { goal_id: g.id, title: ms.trim(), ap: 20, sort: g.milestones.length });
       setMs("");
-    } catch {}
-  };
+    });
   return (
     <Panel
       title={
@@ -255,14 +255,14 @@ function BossCard({ sp, open }: { sp: Sprint; open: Open }) {
   const total = sp.tasks.reduce((a, x) => a + x.dmg, 0);
   const dealt = sp.tasks.filter((x) => x.done_at).reduce((a, x) => a + x.dmg, 0);
   const left = daysBetween(state.today, sp.end_date);
-  const add = async () => {
-    if (!task.trim()) return;
-    const line = task.trim();
-    try {
+  const solo = useSolo();
+  const add = () =>
+    void solo(async () => {
+      const line = task.trim();
+      if (!line) return;
       await act("data/sprint_tasks", { sprint_id: sp.id, title: line.replace(/\*+$/, "").trim(), dmg: line.endsWith("*") ? 2 : 1, sort: sp.tasks.length });
       setTask("");
-    } catch {}
-  };
+    });
   return (
     <Panel
       title={<>⚔️ {sp.title}</>}

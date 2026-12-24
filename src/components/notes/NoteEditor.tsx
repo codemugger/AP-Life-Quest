@@ -2,7 +2,7 @@
 // lists, checklists, tables, pictures, sketches and voice memos, plus everything around the note:
 // binder, labels, colour, paper, pins, reminder and links. It saves itself as you type.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { EditorContent, mergeAttributes, Node, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type Editor, type NodeViewProps } from "@tiptap/react";
+import { EditorContent, mergeAttributes, Node, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type Editor, type JSONContent, type NodeViewProps } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import { Highlight } from "@tiptap/extension-highlight";
@@ -496,7 +496,6 @@ export default function NoteEditor({
   init,
   start,
   onSaved,
-  onRemoved,
   onLabels,
   onClose,
 }: {
@@ -506,7 +505,6 @@ export default function NoteEditor({
   /** open a tool straight away, or add pictures picked on the board */
   start?: "sketch" | "voice" | { files: File[] } | null;
   onSaved: (card: NoteCard) => void;
-  onRemoved: (id: number) => void;
   onLabels: (labels: NoteLabel[]) => void;
   onClose: () => void;
 }) {
@@ -564,24 +562,26 @@ export default function NoteEditor({
     [fx, onSaved, refresh, state],
   );
 
+  const lastDoc = useRef<JSONContent | null>(null); // set when the editor is going away
   const save = useCallback(
     async (opts: { sync?: boolean } = {}) => {
       const ed = editorRef.current;
       if (!ed || statusRef.current === "conflict") return;
+      const docNow = () => lastDoc.current ?? ed.getJSON();
       const body = pending.current;
       pending.current = {};
-      if (body.doc) body.doc = ed.getJSON();
+      if (body.doc) body.doc = docNow();
       const id = idRef.current;
       try {
         if (id === null) {
-          const sum = summarize(ed.getJSON() as PMNode);
+          const sum = summarize(docNow() as PMNode);
           if (!titleRef.current.trim() && !sum.words && !sum.media.length) {
             setStatus("saved");
             return;
           }
           setStatus("saving");
           const m = metaRef.current;
-          const r = await notesApi.write<Note>("notes", { ...m, title: titleRef.current, doc: ed.getJSON(), sync: opts.sync });
+          const r = await notesApi.write<Note>("notes", { ...m, title: titleRef.current, doc: docNow(), sync: opts.sync });
           idRef.current = r.data.id;
           revRef.current = r.data.rev;
           played(r.data, r.fx);
@@ -712,11 +712,22 @@ export default function NoteEditor({
   useEffect(() => {
     const vis = () => document.visibilityState === "hidden" && void flush({ sync: true });
     document.addEventListener("visibilitychange", vis);
-    return () => {
-      document.removeEventListener("visibilitychange", vis);
-      clearTimeout(timer.current);
-    };
+    return () => document.removeEventListener("visibilitychange", vis);
   }, [flush]);
+
+  // Leaving without closing (the Back button, another section): what was typed in the last second is still saved.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      if (!Object.keys(pending.current).length || !editorRef.current) return;
+      const doc = editorRef.current.getJSON();
+      lastDoc.current = doc;
+      void flushRef.current({ sync: true }).finally(() => lastDoc.current === doc && (lastDoc.current = null));
+    },
+    [],
+  );
 
   const close = async () => {
     await flush({ sync: true });
@@ -762,7 +773,7 @@ export default function NoteEditor({
     if (idRef.current === null) return onClose();
     try {
       const card = await act("trash", [tp(data.trash_days, "Moved to the trash (kept {n} day)", "Moved to the trash (kept {n} days)"), "🗑️"]);
-      if (card) onRemoved(card.id);
+      if (card) onSaved(card); // (it moves to the Trash on the board)
       onClose();
     } catch (e) {
       fx.error((e as Error).message);

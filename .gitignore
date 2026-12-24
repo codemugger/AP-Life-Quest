@@ -6,6 +6,9 @@ dist/
 # Personal legacy spreadsheets & backups never go into git
 *.xlsx
 backups/
+# The soundtrack is other people's music: it stays on this PC and behind the login (shared/music.ts)
+Soundtrack/
+public/api/
 .env
 
 # Claude Code runtime files

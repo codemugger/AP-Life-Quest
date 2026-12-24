@@ -10,7 +10,7 @@ import { TEMPLATES } from "../worker/seed";
 import { progressFor, type Stats } from "../worker/achievements";
 import { countWords, emptyDoc, NOTE_FONTS, sanitizeDoc, summarize } from "../shared/notedoc";
 import { drainHp, PRIORITIES, PRIORITY_ORDER, priorityOf, todoPay } from "../shared/priority";
-import { describeRepeat, nextOccurrence, occursOn, parseRepeat, questDue, repeatProblem, type Repeat } from "../shared/schedule";
+import { dailyStreak, describeRepeat, nextOccurrence, occursOn, parseRepeat, questDue, repeatProblem, type Repeat } from "../shared/schedule";
 import { _forTests } from "../src/export";
 
 describe("levels", () => {
@@ -207,6 +207,28 @@ describe("repeat schedules", () => {
   });
 });
 
+describe("a daily's own streak", () => {
+  const every = { days: "1111111" };
+  const back = (n: number) => addDays("2026-12-25", -n); // Friday
+  const done = (...n: number[]) => new Set(n.map(back));
+  const none = new Set<string>();
+  it("counts due days in a row, and an open day isn't missed yet", () => {
+    expect(dailyStreak(every, done(0, 1, 2), none, back(0), back(1))).toBe(3);
+    expect(dailyStreak(every, done(1, 2), none, back(0), back(1))).toBe(2); // today still open
+    expect(dailyStreak(every, done(2, 3), none, back(0), back(2))).toBe(2); // yesterday too (grace hours)
+    expect(dailyStreak(every, done(2, 3), none, back(0), back(1))).toBe(0); // yesterday closed without it
+    expect(dailyStreak(every, none, none, back(0), back(1))).toBe(0);
+  });
+  it("skips days it isn't due and rest days", () => {
+    const monWedFri = { days: "1010100" };
+    expect(dailyStreak(monWedFri, done(0, 2, 4, 7), none, back(0), back(1))).toBe(4);
+    expect(dailyStreak(every, done(0, 2), done(1), back(0), back(1))).toBe(2);
+  });
+  it("goes past two weeks", () => {
+    expect(dailyStreak(every, done(...Array.from({ length: 100 }, (_, i) => i)), none, back(0), back(1))).toBe(100);
+  });
+});
+
 describe("spreadsheet export", () => {
   const { buildSheets, sheetXml, csv, serial, colName } = _forTests;
   const tables = {
@@ -236,6 +258,19 @@ describe("spreadsheet export", () => {
     ]);
     expect(by("AP ledger").rows.map((r) => r[8])).toEqual([10, 6]);
     expect(by("Notes").rows[0].at(-1)).toBe("Gym 7pm");
+  });
+  it("shows times on the player's clock, and a period goes by their calendar", () => {
+    const night = {
+      ...tables,
+      settings: [...tables.settings, { key: "timezone", value: '"Asia/Singapore"' }],
+      ledger: [{ ...tables.ledger[0], ts: "2026-09-30 17:06:12" }],
+      notes: [{ ...tables.notes[0], created_at: "2026-09-30 17:06:12", updated_at: "2026-09-30 17:06:12" }],
+    };
+    const oct = buildSheets(night as never, { from: "2026-10-01", to: "2026-10-31" }); // 1:06 am on 1 October in Singapore
+    const get = (n: string) => oct.find((s) => s.name === n)!;
+    expect(get("AP ledger").head[1]).toBe("Time (Asia/Singapore)");
+    expect(get("AP ledger").rows[0][1]).toBe("2026-10-01 01:06");
+    expect(get("Notes").rows[0][6]).toBe("2026-10-01 01:06");
   });
   it("exports just a date period (balance still counts what came before)", () => {
     const p = buildSheets(tables as never, { from: "2026-10-02", to: "2026-10-31" });

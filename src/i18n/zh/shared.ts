@@ -8,6 +8,7 @@ const zh: Record<string, string> = {
   "{h} am": "上午{h}点",
   "{h}:{m} pm": "下午{h}:{m}",
   "{h}:{m} am": "上午{h}:{m}",
+  "{date}, {time}": "{date} {time}",
 
   // ---- app fonts (shared/fonts.ts) ----
   Classic: "经典",

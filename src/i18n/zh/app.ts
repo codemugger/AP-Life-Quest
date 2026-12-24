@@ -256,6 +256,10 @@ const zh: Record<string, string> = {
   "Couldn't close finished days yet ({error}). Will retry.": "暂时无法结算已过去的日子（{error}）。稍后会再试。",
   "Can't reach the server right now: showing what you last saw. Pull down or reopen to retry.": "暂时连不上服务器：现在显示的是你上次看到的内容。下拉或重新打开即可重试。",
   "Connection lost": "连接中断",
+  "Oops, this page tripped": "哎呀，这个页面绊倒了",
+  "Your data is safe on the server. Reloading usually fixes it.": "你的资料在服务器上很安全。重新载入通常就好了。",
+  "You're offline and this page isn't on this device yet. Try again when you're back online.": "你现在离线，这个页面也还没存到这台设备上。连上网后再试试。",
+  Reload: "重新载入",
 };
 
 export default zh;

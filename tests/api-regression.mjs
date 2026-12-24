@@ -56,7 +56,7 @@ function client() {
     if (sc && sc.includes("aplq_session=")) cookie = sc.includes("Max-Age=0") ? "" : sc.split(";")[0];
     const type = r.headers.get("content-type") ?? "";
     const data = type.includes("json") ? await r.json().catch(() => null) : new Uint8Array(await r.arrayBuffer());
-    return { status: r.status, data, type };
+    return { status: r.status, data, type, etag: r.headers.get("etag") };
   }
   return {
     post: (p, b, o) => call("POST", p, b, o),
@@ -488,6 +488,7 @@ const up = await owner.post(g("/media"), null, { raw: PNG, headers: { "content-t
 ok(up.status === 200 && up.data.id > 0, "picture upload works");
 const pic = await owner.get(g(`/media/${up.data.id}`));
 ok(pic.status === 200 && pic.type === "image/png" && pic.data.length === PNG.length, "picture downloads byte-for-byte");
+ok((await owner.get(g(`/media/${up.data.id}`), { headers: { "if-none-match": pic.etag } })).status === 304, `a picture seen before isn't downloaded again (${pic.etag})`);
 ok((await member.get(`/c/${A}/media/${up.data.id}`)).status === 404, "friend can't fetch the owner's pictures");
 ok((await owner.post(g("/media"), null, { raw: new TextEncoder().encode("<html><script>alert(1)</script></html>".padEnd(40)), headers: { "content-type": "image/png" } })).status === 400, "fake 'picture' (HTML) rejected");
 ok((await owner.post(g("/media"), null, { raw: new TextEncoder().encode("<svg onload=alert(1)></svg>".padEnd(40)), headers: { "content-type": "image/svg+xml" } })).status === 400, "SVG rejected");
@@ -600,11 +601,148 @@ const part = await owner.get(g(`/media/${au.data.id}`), { headers: { range: "byt
 ok(part.status === 206 && part.data.length === 8 && part.type === "audio/mp4", "voice memos stream in ranges (iPhone players need this)");
 ok((await owner.post(g("/media"), null, { raw: new TextEncoder().encode("<html>".padEnd(40)), headers: { "content-type": "audio/webm" } })).status === 400, "fake audio rejected");
 
+// ================= v2.12: the bug-fix round (its own character) =================
+const F = (await owner.post("/characters", { name: "Fixes", template: "starter" })).data.id;
+const f = (p) => `/c/${F}${p}`;
+const fpost = (p, b) => owner.post(f(p), b);
+const fput = (p, b) => owner.put(f(p), b);
+const fstate = async () => (await owner.get(f("/state"))).data;
+const fmake = async (entity, b) => (await fpost(`/data/${entity}`, b)).data.data?.id;
+const fexport = async () => (await owner.get(f("/export"))).data;
+const later = (date, n) => new Date(Date.parse(date + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+await fpost("/process");
+let fs = await fstate();
+ok(fs.quests.every((q) => q.created_at === fs.today) && fs.season.started_at === fs.today, `a new character starts on its own game day (${fs.season.started_at})`);
+
+// music and the Log's clock
+ok((await client().get("/music/title")).status === 401, "songs need a login");
+ok([200, 404].includes((await owner.get("/music/title")).status) && (await owner.get("/music/nope")).status === 404, "…and only the listed songs exist");
+ok(fs.settings.music === true && fs.settings.music_volume === 40, "music is on at 40% to begin with");
+ok((await fput("/settings", { music_volume: 101 })).status === 400 && (await fput("/settings", { music: false, music_volume: 15 })).status === 200, "music can be turned off, and its volume stays 0–100");
+await fpost("/ledger/adjust", { ap: 2000, description: "test money" });
+fs = await fstate();
+ok(Math.abs(Date.parse(fs.ledger[0].ts.replace(" ", "T") + "Z") - Date.now()) < 60_000, `log entries carry the moment they were made (${fs.ledger[0].ts} UTC)`);
+
+// a promise for today, ticked while logging for yesterday
+await fput("/settings", { grace_hours: 40 });
+fs = await fstate();
+const fy = later(fs.today, -1);
+ok(fs.editable.includes(fy), "with 40 grace hours yesterday is open");
+const fp1 = await fmake("quests", { type: "todo", title: "Promise yesterday-tick", priority: "schedule", due_date: later(fs.today, 9), ap: 10, xp: 20 });
+await fpost(`/promises/${fp1}`);
+await fpost(`/quests/${fp1}/complete`, { date: fy });
+fs = await fstate();
+ok(fs.ledger.some((l) => l.description.includes("Promise yesterday-tick") && l.description.includes("promise kept")), "a promise ticked for yesterday still pays its bonus");
+const fday = later(fs.closed, -1); // close that day again, with the promise in it and its tick on the day before
+const fe = await fexport();
+fe.tables.player[0].last_processed = later(fday, -1);
+fe.tables.day_closures = fe.tables.day_closures.filter((x) => x.date < fday);
+fe.tables.promises = [{ date: fday, quest_id: fp1, title: "Promise yesterday-tick", emoji: "🎯", made_at: 0, season_id: 1 }];
+Object.assign(fe.tables.quest_log.find((l) => l.quest_id === fp1), { date: later(fday, -1), created_at: `${fday} 06:00:00` });
+await fpost("/import", fe);
+const frep = (await fpost("/process")).data.fx.find((x) => x.t === "report" && x.date === fday);
+ok(frep?.promises?.kept === 1 && frep.promises.broken.length === 0, `…and isn't broken when the day closes (${JSON.stringify(frep?.promises)})`);
+
+// fainting: only undoing what hurt you takes the faint back
+fs = await fstate();
+await fpost("/ledger/adjust", { ap: 5, description: "older entry" });
+const older = (await fstate()).ledger[0].id;
+await fpost("/ledger/adjust", { hp: -1000, description: "ouch" });
+fs = await fstate();
+const ouch = fs.ledger.find((l) => l.description === "ouch").id;
+ok(fs.player.fainted === 1, "losing all HP faints");
+const fd = fs.quests.find((q) => q.type === "daily" && q.active && !q.metric_key).id;
+await fpost(`/quests/${fd}/complete`, {});
+await fpost(`/ledger/${older}/void`);
+fs = await fstate();
+ok(fs.player.fainted === 1 && fs.player.revive_progress === 1, `voiding an unrelated older entry doesn't undo the faint (progress ${fs.player.revive_progress})`);
+ok(fs.quests.find((q) => q.id === fd).streak === 1, "a daily carries its own streak");
+await fpost(`/ledger/${fs.ledger.find((l) => l.kind === "earn").id}/void`);
+ok((await fstate()).player.revive_progress === 0, "voiding a quest in the Log takes back its revive step");
+await fpost(`/ledger/${ouch}/void`);
+ok((await fstate()).player.fainted === 0, "undoing what knocked you out does");
+
+// refunds
+fs = await fstate();
+const potion = await fmake("shop_items", { name: "Test potion", base_price: 10, effect: "heal:5" });
+await fpost("/shop/buy", { item_id: potion, use_now: true });
+const drunk = (await fstate()).ledger.find((l) => l.kind === "spend" && !l.voided).id;
+ok((await fpost(`/ledger/${drunk}/void`)).status === 400, "a potion you already drank can't be refunded");
+await fpost("/shop/buy", { item_id: potion });
+const unopened = (await fstate()).ledger.find((l) => l.kind === "spend" && !l.voided).id;
+ok((await fpost(`/ledger/${unopened}/void`)).status === 200, "…one still in the bag can");
+
+// deleting a shop item or voucher: a new one with the same id starts clean
+const vq = { name: "Once only", discount: 0.5, limit_type: "once", limit_count: 1 };
+const v1 = await fmake("vouchers", vq);
+const it1 = await fmake("shop_items", { name: "Old thing", base_price: 10 });
+await fpost("/shop/buy", { item_id: it1, voucher_id: v1 });
+ok((await fpost("/shop/buy", { item_id: it1, voucher_id: v1 })).status === 400, "a once-only voucher works once");
+await owner.del(f(`/data/vouchers/${v1}`));
+await owner.del(f(`/data/shop_items/${it1}`));
+const v2 = await fmake("vouchers", vq);
+const it2 = await fmake("shop_items", { name: "New thing", base_price: 10 });
+fs = await fstate();
+ok(!fs.inventory[it2] && fs.vouchers.find((v) => v.id === v2).used === 0, `a new item or voucher inherits nothing from a deleted one (ids ${it1}→${it2}, ${v1}→${v2})`);
+ok(fs.purchases.some((p) => p.item_name === "Old thing"), "…and the old purchase stays in the history");
+
+// goals and trackers
+await fpost("/metrics/weight/import", { rows: [{ date: "2016-10-31", value: 58 }] });
+await fpost("/metrics/weight/log", { value: 70 });
+const fg = await fmake("goals", { title: "Back to 65", emoji: "⚖️", mode: "metric", metric_key: "weight", target_value: 65, ap: 500 });
+let goal1 = (await fstate()).goals.find((x) => x.id === fg);
+ok(goal1.status === "active" && goal1.start_value === 70, `a new goal starts from now, not from years ago (${goal1.status}, start ${goal1.start_value})`);
+await fput(`/data/goals/${fg}`, { title: "Back to 64", target_value: 64 });
+goal1 = (await fstate()).goals.find((x) => x.id === fg);
+ok(goal1.start_value === 70 && goal1.target_value === 64, "…and editing it keeps its start");
+ok((await fpost("/data/metrics", { key: "weight", name: "Weight again" })).status === 400, "two trackers can't share a key");
+const fr = await fmake("quests", { type: "todo", title: "Drink up", metric_key: "water", metric_op: ">=", metric_value: 5, due_date: fs.today, repeat_rule: { t: "days", n: 1, from: fs.today } });
+for (const value of [5, 1, 1]) await fpost("/metrics/water/log", { value, mode: "add" });
+fs = await fstate();
+const drinks = fs.quests.filter((q) => q.title === "Drink up");
+ok(drinks.length === 2 && fs.log.filter((l) => drinks.some((q) => q.id === l.quest_id)).length === 1, `a repeating to-do with a tracker ticks once a day (${drinks.length} rounds, id ${fr} done)`);
+const slim = await fmake("quests", { type: "todo", title: "Under 71", metric_key: "weight", metric_op: "<=", metric_value: 71 });
+await fpost("/metrics/weight/log", { value: 70.5 });
+await fpost("/metrics/weight/log", { date: fy, value: 75 });
+ok((await fstate()).log.some((l) => l.quest_id === slim), "a number logged for another day doesn't untick it");
+const hidden = await fmake("achievements", { name: "Did it", rule: { t: "manual" }, tier: "gold", ap: 1, xp: 1 });
+const chestsWas = (await fstate()).chests.length;
+await fpost(`/achievements/${hidden}/claim`);
+fs = await fstate();
+ok(fs.chests.length > chestsWas && fs.chests.some((x) => x.rarity === "rare" && x.source === "Achievement: Did it"), "a gold trophy claimed by hand brings its chest");
+ok((await fpost("/achievements/99999/claim")).status === 404, "claiming a trophy that doesn't exist is a 404");
+
+// a monthly reminder on the 31st stays at the end of the month, at the same time of day
+const fn = (await fpost("/notes", { title: "Rent", remind_at: "2026-01-31T01:00:00.000Z", remind_repeat: "monthly" })).data.data;
+const rang = new Date((await fpost(`/notes/${fn.id}/remind-done`)).data.data.remind_at);
+const monthEnd = new Date(Date.UTC(rang.getUTCFullYear(), rang.getUTCMonth() + 1, 0)).getUTCDate();
+ok(rang > new Date() && rang.getUTCDate() === monthEnd && rang.getUTCHours() === 1, `a monthly reminder for the 31st rings on the month's last day (${rang.toISOString()})`);
+
+// free is free, even in the red
+const freebie = await fmake("shop_items", { name: "Free hug", base_price: 0 });
+await fpost("/ledger/adjust", { ap: -5000, description: "in the red" });
+fs = await fstate();
+ok(fs.player.ap < 0 && (await fpost("/shop/buy", { item_id: freebie })).status === 200, `a free item can be bought with ${fs.player.ap} AP`);
+
+// a new season can promise again today; a factory reset keeps your language and sound
+const fq = await fmake("quests", { type: "todo", title: "Promise me", priority: "schedule", due_date: later(fs.today, 9) });
+await fpost(`/promises/${fq}`);
+await fpost("/reset/season", { confirm: "NEW GAME", name: "S2" });
+ok((await fstate()).promises.length === 0 && (await fpost(`/promises/${fq}`)).status === 200, "after New Game+ today's promises can be made again");
+await fput("/settings", { lang: "zh" });
+await fpost("/reset/factory", { confirm: "RESET EVERYTHING" });
+fs = await fstate();
+ok(fs.settings.lang === "zh" && fs.settings.music === false && fs.settings.music_volume === 15, "a factory reset keeps your language and music choice");
+ok((await owner.del(`/characters/${F}`, { confirm: "Fixes" })).status === 200, "the test character is cleaned up");
+
 // ================= copy, limits, delete =================
 const c2 = await owner.post("/characters", { name: "Anson Test", copy_from: A });
 ok(c2.status === 200, "copy setup from another character");
 const s2 = (await owner.get(`/c/${c2.data.id}/state`)).data;
-ok(s2.player.ap === 0 && s2.quests.length === (await state()).quests.length, "copy has the same quests but fresh progress");
+const src2 = await state();
+const wanted = src2.quests.filter((q) => !(q.type === "todo" && src2.log.some((l) => l.quest_id === q.id)));
+ok(s2.player.ap === 0 && s2.quests.length === wanted.length && wanted.length > 0, `copy has the same quests (finished to-dos stay behind) but fresh progress (${s2.quests.length})`);
+ok([...s2.quests, ...s2.goals, ...s2.shop].every((q) => !q.images) && s2.quests.every((q) => q.created_at === s2.today), "…without pictures it can't show, and counted from today");
 ok((await owner.del(`/characters/${c2.data.id}`, { confirm: "nope" })).status === 400, "delete needs the name typed");
 ok((await owner.del(`/characters/${c2.data.id}`, { confirm: "anson test" })).status === 200, "delete works with the name");
 ok((await owner.get(`/c/${c2.data.id}/state`)).status === 404, "deleted character is gone");

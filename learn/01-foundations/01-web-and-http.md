@@ -126,7 +126,8 @@ ANY /api/*           ---> the Worker (worker/index.ts): JSON only, never cached
 
    ```jsonc
    "assets": {
-     // Static files (the game UI) are served directly; only /api/* runs the Worker.
+     // Static files (the game UI) are served directly; only /api/* runs the Worker. …
+     "binding": "ASSETS",
      "not_found_handling": "single-page-application",
      "run_worker_first": ["/api/*"]
    },
@@ -136,6 +137,8 @@ ANY /api/*           ---> the Worker (worker/index.ts): JSON only, never cached
    `run_worker_first`? In SPA mode Cloudflare answers a browser *navigation* (typing a URL, clicking a
    link) to an unknown path with `index.html`. Without this line, opening `/api/auth/me` in a tab would
    show the app instead of JSON. The pattern says: anything under `/api/` always goes to the code.
+   The soundtrack uses this on purpose: the songs are static files stored under `/api/music/`, so the
+   Worker checks the login first and only then hands one over (`env.ASSETS.fetch`).
 
 2. **Headers for static files** live in [public/_headers](../../public/_headers): a strict
    Content-Security-Policy (only this site's own scripts may run), `X-Frame-Options: DENY`, long caching

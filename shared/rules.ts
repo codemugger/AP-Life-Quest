@@ -41,6 +41,8 @@ export interface Settings {
   push_notes: boolean; // note reminders on the phone
   push_details: boolean; // show to-do and note names in notifications
   sound: boolean;
+  music: boolean; // background music (shared/music.ts)
+  music_volume: number; // 0–100
   theme: "auto" | "day" | "night" | "schedule";
   dark_from: string; // theme "schedule": dark from this time…
   dark_until: string; // …until this time (light from then on)
@@ -93,6 +95,8 @@ export const DEFAULT_SETTINGS: Settings = {
   push_notes: true,
   push_details: true,
   sound: true,
+  music: true,
+  music_volume: 40,
   theme: "auto",
   dark_from: "20:00",
   dark_until: "07:00",

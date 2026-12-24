@@ -2,6 +2,7 @@
 // to each character's private Durable Object database (worker/character.ts).
 import { Hono, type Context } from "hono";
 import { EYES, SPECIES } from "../shared/levels";
+import { trackById } from "../shared/music";
 import { isPetColor } from "../shared/petgrid";
 import {
   cleanName,
@@ -52,6 +53,8 @@ export { CharacterDO };
 export interface Env {
   DB: D1Database;
   CHAR: DurableObjectNamespace<CharacterDO>;
+  /** the built files (only used for the soundtrack: everything else is served without the Worker) */
+  ASSETS: Fetcher;
   /** v1 admin password; in v2 it's the one-time "setup password" that claims the owner account. */
   ADMIN_PASSWORD_HASH?: string;
   TOTP_SECRET?: string;
@@ -447,6 +450,24 @@ app.post("/api/legacy/import", async (c) => {
   await setMeta(c.env.DB, "legacy_imported", id);
   await run(c.env.DB, "UPDATE users SET last_character = ? WHERE id = ?", id, user.id);
   return c.json({ ok: true, id });
+});
+
+// ---------- soundtrack: for logged-in players only ----------
+// The songs are built files under /api/music/. wrangler.jsonc sends every /api/* address to this Worker first, so the
+// login check above always runs before a song leaves the server.
+app.get("/api/music/:id", async (c) => {
+  const track = trackById(c.req.param("id"));
+  if (!track) throw new HttpError(404, "No such song");
+  const file = await c.env.ASSETS.fetch(new URL(`/api/music/${track.id}.mp3`, c.req.url));
+  // a build without the Soundtrack folder answers with the app's page instead of a song
+  if (!file.ok || !(file.headers.get("content-type") ?? "").startsWith("audio/")) {
+    await file.body?.cancel();
+    throw new HttpError(404, "This song isn't installed on the server");
+  }
+  const headers = new Headers({ "content-type": "audio/mpeg", "cache-control": "private, max-age=31536000" });
+  const size = file.headers.get("content-length");
+  if (size) headers.set("content-length", size);
+  return new Response(file.body, { headers });
 });
 
 // ---------- the game: /api/c/<character>/... → that character's private database ----------

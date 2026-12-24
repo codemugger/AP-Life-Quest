@@ -59,6 +59,7 @@ export interface QuestRow {
   repeat_rule: string | null;
   active: number;
   created_at: string;
+  repeat_of?: number | null;
 }
 
 export interface ShopRow {
@@ -333,9 +334,10 @@ export async function completeQuest(ctx: Ctx, id: number, opts: { date?: string;
       // to-dos: late = half pay; important ones finished early get a bonus
       const pay = q.type === "todo" ? todoPay(q.priority, q.due_date, date) : { mult: 1, tag: "" };
       // Big 3: a promised to-do pays extra if it's done before its day closes (grace hours included)
+      // (what counts is doing it, even when it's ticked for yesterday)
       const kept =
         q.type === "todo" &&
-        !!(await first(ctx.db, "SELECT 1 AS x FROM promises WHERE quest_id = ? AND season_id = ? AND date > ? AND date <= ?", q.id, ctx.season, ctx.closed, date));
+        !!(await first(ctx.db, "SELECT 1 AS x FROM promises WHERE quest_id = ? AND season_id = ? AND date > ? AND date <= ?", q.id, ctx.season, ctx.closed, ctx.today));
       const bonus = kept ? 1 + ctx.s.promise_bonus : 1;
       if (kept) pay.tag += " · 🎯 promise kept";
       const ap = Math.round(q.ap * qty * mult * pay.mult * bonus * (crit ? ctx.s.crit_mult : 1));
@@ -417,7 +419,6 @@ export async function uncompleteQuest(ctx: Ctx, id: number, date?: string) {
     // un-finishing a repeating to-do takes back the next occurrence it created (if untouched)
     stmt(ctx.db, "DELETE FROM quests WHERE repeat_of = ? AND type = 'todo' AND id NOT IN (SELECT quest_id FROM quest_log)", id),
   ]);
-  if (ctx.player.fainted && ctx.player.revive_progress > 0) ctx.player.revive_progress--;
 }
 
 export async function voidLedger(ctx: Ctx, id: number, opts: { silent?: boolean; crossSeason?: boolean } = {}) {
@@ -435,18 +436,22 @@ export async function voidLedger(ctx: Ctx, id: number, opts: { silent?: boolean;
     const p = await first<{ id: number; item_id: number | null; qty: number }>(ctx.db, "SELECT id, item_id, qty FROM purchases WHERE ledger_id = ?", id);
     if (p) {
       if (p.item_id !== null && here) {
-        const inv = await first<{ left: number; linked: number }>(
+        const inv = await first<{ left: number; linked: number; effect: string | null }>(
           ctx.db,
           `SELECT (SELECT COALESCE(SUM(qty),0) FROM purchases WHERE item_id = ? AND season_id = ?)
                 - (SELECT COALESCE(SUM(qty),0) FROM item_uses WHERE item_id = ? AND season_id = ?) AS left,
-                  (SELECT COALESCE(SUM(qty),0) FROM item_uses WHERE purchase_id = ?) AS linked`,
+                  (SELECT COALESCE(SUM(qty),0) FROM item_uses WHERE purchase_id = ?) AS linked,
+                  (SELECT effect FROM shop_items WHERE id = ?) AS effect`,
           p.item_id,
           ctx.season,
           p.item_id,
           ctx.season,
           p.id,
+          p.item_id,
         );
-        if (inv && inv.left - p.qty + inv.linked < -1e-9)
+        // a potion already drunk or a rest day already taken did its work, so it can't go back to the shop
+        const worked = !!inv && inv.linked > 0 && (inv.effect === "rest_day" || !!inv.effect?.startsWith("heal:"));
+        if (inv && (worked || inv.left - p.qty + inv.linked < -1e-9))
           throw bad("You've already used what you bought, so it can't be refunded. Use ± Adjust in the Log instead.");
       }
       batch.push(
@@ -458,6 +463,7 @@ export async function voidLedger(ctx: Ctx, id: number, opts: { silent?: boolean;
   }
   const pl = ctx.player;
   if (here && row.hp) pl.hp = clamp(pl.hp - row.hp, 0, ctx.s.max_hp);
+  if (here && row.source === "quest" && row.kind === "earn" && pl.fainted && pl.revive_progress > 0) pl.revive_progress--;
   if (here && row.kind === "faint") {
     pl.fainted = 0;
     pl.revive_progress = 0;
@@ -466,8 +472,8 @@ export async function voidLedger(ctx: Ctx, id: number, opts: { silent?: boolean;
   }
   await ctx.db.batch(batch);
   if (here && row.ap) ctx.fx.push({ t: "ap", v: -row.ap });
-  // Undoing the thing that knocked you out also undoes the faint.
-  if (here && row.kind !== "faint" && pl.fainted && pl.hp > 0) {
+  // Undoing the thing that knocked you out also undoes the faint (only something that cost HP can be that thing).
+  if (here && row.kind !== "faint" && row.hp < 0 && pl.fainted && pl.hp > 0) {
     const f = await first<{ id: number }>(
       ctx.db,
       "SELECT id FROM ledger WHERE season_id = ? AND kind = 'faint' AND voided = 0 AND id > ? ORDER BY id DESC LIMIT 1",
@@ -619,6 +625,8 @@ async function syncMetricQuests(ctx: Ctx, m: MetricRow, date: string, val: numbe
   );
   for (const q of qs) {
     if (q.type === "daily" && !questDue(q, date)) continue;
+    // the next round of a repeating to-do waits for its day (or every new value would tick another one)
+    if (q.type === "todo" && q.repeat_of && q.due_date && q.due_date > date) continue;
     const th = q.metric_value ?? m.target;
     const op = q.metric_op || "logged";
     const ok =
@@ -626,7 +634,8 @@ async function syncMetricQuests(ctx: Ctx, m: MetricRow, date: string, val: numbe
       (op === "logged" || (th !== null && ((op === "<=" && val <= th) || (op === ">=" && val >= th))));
     const log = logs.find((l) => l.quest_id === q.id && (q.type === "todo" || l.date === date));
     if (ok && !log) await completeQuest(ctx, q.id, { date, auto: true });
-    else if (!ok && log?.auto && log.date > ctx.closed) await uncompleteQuest(ctx, q.id, log.date);
+    // only the day that ticked it can untick it
+    else if (!ok && log?.auto && log.date === date) await uncompleteQuest(ctx, q.id, log.date);
   }
 }
 
@@ -781,11 +790,12 @@ async function processDay(ctx: Ctx, d: string) {
       d,
     ),
     // Big 3: what was promised for this day, and whether it got done before the day closed
-    // (that day, or the next morning within the grace hours)
+    // (that day, or the next morning within the grace hours; ticking it for another open day counts too,
+    // and a to-do that was already done can't be promised)
     stmt(
       db,
       `SELECT p.title, p.emoji,
-         EXISTS (SELECT 1 FROM quest_log l WHERE l.quest_id = p.quest_id AND l.date >= p.date AND l.created_at <= ?) AS kept
+         EXISTS (SELECT 1 FROM quest_log l WHERE l.quest_id = p.quest_id AND l.created_at <= ?) AS kept
        FROM promises p WHERE p.date = ? AND p.season_id = ?`,
       new Date(closesAt(d, ctx.s.timezone, ctx.s.day_start_hour, ctx.s.grace_hours)).toISOString().slice(0, 19).replace("T", " "),
       d,

@@ -127,7 +127,7 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
               </Field>
             </div>
           )}
-          <Field label={t("Dates are written")}>
+          <Field group label={t("Dates are written")}>
             <Seg options={[{ id: "dm", label: t("day/month (31/10)") }, { id: "md", label: t("month/day (10/31)") }]} value={monthFirst ? "md" : "dm"} onChange={(v) => setMonthFirst(v === "md")} />
           </Field>
           {rows.length ? (
@@ -165,7 +165,7 @@ export function ImportHistory({ metric, onClose, onDone }: { metric: Metric; onC
             <div className="alert">{t("No rows with both a date and a number. Try the other columns or date order.")}</div>
           )}
           {clash > 0 && (
-            <Field label={t("{n} of these days already have a value in the app", { n: clash })}>
+            <Field group label={t("{n} of these days already have a value in the app", { n: clash })}>
               <Seg options={[{ id: "keep", label: t("Keep the app's") }, { id: "replace", label: t("Use the file's") }]} value={overwrite ? "replace" : "keep"} onChange={(v) => setOverwrite(v === "replace")} />
             </Field>
           )}

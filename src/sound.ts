@@ -6,15 +6,22 @@ export function setSoundEnabled(on: boolean) {
   enabled = on;
 }
 
-function ac() {
-  if (!enabled) return null;
+/** The app's one audio engine, shared by the sound effects and the music (iPhones allow only a few). */
+export function audioContext() {
   try {
     ctx ??= new (window.AudioContext || (window as any).webkitAudioContext)();
-    if (ctx.state === "suspended") void ctx.resume();
     return ctx;
   } catch {
     return null;
   }
+}
+
+function ac() {
+  if (!enabled) return null;
+  const a = audioContext();
+  // not only "suspended": after a phone call an iPhone leaves it "interrupted"
+  if (a && a.state !== "running") void a.resume().catch(() => undefined);
+  return a;
 }
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType = "square", vol = 0.06) {

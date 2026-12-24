@@ -1,6 +1,6 @@
 // Trophy room: achievements (with progress), lifetime stats and the Hall of Fame of past seasons.
 import { useState } from "react";
-import { prettyDate } from "../../shared/dates";
+import { prettyDate, storedDate } from "../../shared/dates";
 import type { Achievement } from "../../shared/types";
 import { N, t, tp } from "../i18n";
 import { useGame } from "../store";
@@ -60,7 +60,7 @@ export default function Trophies() {
               <div className="tiny ink2">{secret ? t("Keep playing…") : a.description}</div>
               <div className="tier-bar" title={TIERS[a.tier] ? t(TIERS[a.tier]) : a.tier} />
               {a.unlocked_at ? (
-                <span className="tiny muted">✓ {prettyDate(a.unlocked_at.slice(0, 10))}</span>
+                <span className="tiny muted">✓ {prettyDate(storedDate(a.unlocked_at, state.settings.timezone))}</span>
               ) : !secret && a.progress && target > 1 ? (
                 <div style={{ width: "100%" }}>
                   <Bar value={cur} max={target} thin kind="gold" seg={false} />

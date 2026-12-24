@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { useFx } from "../fx";
-import { Empty, Field, Modal, Panel } from "../components/ui";
+import { Empty, Field, Modal, Panel, useSolo } from "../components/ui";
 import { locale, t, tp } from "../i18n";
 
 interface AdminUser {
@@ -34,6 +34,7 @@ const when = (s: string | null) =>
 export default function Admin() {
   const fx = useFx();
   const [data, setData] = useState<{ users: AdminUser[]; invites: Invite[] } | null>(null);
+  const solo = useSolo();
   const [note, setNote] = useState("");
   const [days, setDays] = useState("14");
   const [fresh, setFresh] = useState<{ code: string; expires_at: string } | null>(null);
@@ -59,13 +60,15 @@ export default function Admin() {
           <button
             className="btn primary"
             onClick={() =>
-              api<{ code: string; expires_at: string }>("admin/invites", { body: { note, days: Number(days) } })
-                .then((r) => {
-                  setFresh(r);
-                  setNote("");
-                  void load();
-                })
-                .catch((e) => fx.error(e.message))
+              void solo(() =>
+                api<{ code: string; expires_at: string }>("admin/invites", { body: { note, days: Number(days) } })
+                  .then((r) => {
+                    setFresh(r);
+                    setNote("");
+                    void load();
+                  })
+                  .catch((e) => fx.error(e.message)),
+              )
             }
           >
             {t("Create invite")}
@@ -108,7 +111,7 @@ export default function Admin() {
         <Panel title={t("🧑‍🤝‍🧑 Players")} className="span2">
           <div className="list">
             {data?.users.map((u) => (
-              <div className="li" key={u.id}>
+              <div className="li wrap" key={u.id}>
                 <div className="grow">
                   <b>{u.display_name}</b> <span className="small muted">@{u.username}</span> {u.role === "owner" && <span className="chip ap">{t("👑 owner")}</span>}
                   {u.disabled ? <span className="chip bad">{t("disabled")}</span> : null}

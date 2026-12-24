@@ -90,8 +90,8 @@ two months, with a one-minute rollback path: small batches plus a cheap way back
    bakes the version and build time in (`__APP_VERSION__`, `__BUILD_TIME__`) so the app can show what's
    running. `APLQ_STATE` switches local data folders (how labs use the scratch database).
 
-3. **Lazy chunks in the code.** [src/App.tsx](../../src/App.tsx) loads most pages with `lazy(() =>
-   import("./pages/Body"))`; [src/pages/Notes.tsx](../../src/pages/Notes.tsx) lazy-loads the rich-text
+3. **Lazy chunks in the code.** [src/App.tsx](../../src/App.tsx) loads most pages with
+   `lazyPage(() => import("./pages/Body"))`; [src/pages/Notes.tsx](../../src/pages/Notes.tsx) lazy-loads the rich-text
    `NoteEditor` (TipTap, the largest chunk); `loadLang` in [src/i18n.tsx](../../src/i18n.tsx) does
    `await import("./i18n/zh")`, so the Chinese dictionaries are downloaded only by people who choose Chinese.
 
