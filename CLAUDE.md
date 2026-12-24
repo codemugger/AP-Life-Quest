@@ -4,9 +4,7 @@ A personal, gamified life-tracker PWA (cozy pixel RPG + a pet called Mochi) that
 Excel reward system. Owner: Anson (Singapore). Invite-only: the owner plus people they invite; each
 person has private characters. Used mainly on an iPhone (home-screen PWA) and a Windows laptop.
 
-**Current version: v2.11.0** (Simplified Chinese for Singapore + chat with your pet), shipped 2026-12-17.
-**Waiting for "merge and ship": v3.0.0** (Mochi's world: ten looks and levelling features, plus everything in v2.12.0) on `feature/v3-mochis-world`.
-That branch contains `feature/soundtrack-log-times` (v2.12.0, never shipped by itself: Anson wanted one big update).
+**Current version: v3.0.0** (Mochi's world: ten looks and levelling features, plus the soundtrack and Log times planned as v2.12.0), shipped 2026-12-25.
 Update this line, "Release history" and "Open items" every time you ship.
 
 ## Read these instead of re-exploring
@@ -74,9 +72,11 @@ Update this line, "Release history" and "Open items" every time you ship.
    git merge --no-ff -m "Merge <branch>: <summary> (vX.Y.Z)" -m "Co-Authored-By: …" <branch> && git tag -a vX.Y.Z -m "vX.Y.Z: <summary>"
    npx wrangler whoami        # refreshes the token; skipping it caused transient D1 error 7403 twice
    npm run deploy             # a transient D1/API error at the migrate step: just retry
-   # verify live: home 200, the entry asset matches dist/, /api/c/x/state without login → 401
+   # verify live: home 200, the entry asset matches dist/, /api/c/x/state without login → 401,
+   # and without login every song answers 401: /api/music/title.mp3, and /%61pi/music/title.mp3 after its redirect
    git push origin main && git push origin vX.Y.Z
    ```
+   If Anson has unsaved edits or a dev server running, do the merge and tag in a temporary `git worktree` on `main`, then `git checkout main` in the project folder: same code, so nothing of theirs is touched.
    Never use `git merge -F -` with a heredoc: it fails, and a chained tag then lands on the old main.
    Commit messages end with the Co-Authored-By trailer from the session's attribution instructions.
 5. Anson likes questions with clear options and a "(Recommended)" pick. For graphics, **show visual
@@ -213,12 +213,10 @@ Update this line, "Release history" and "Open items" every time you ship.
 | v2.10.0 | 2026-12-14 | 30-day EMA planner + custom EMA bands |
 | v2.11.0 | 2026-12-17 | Simplified Chinese (Singapore) + pet chat |
 | v2.12.0 | never shipped alone | Soundtrack, times in the Log, bug-fix round (part of v3.0.0) |
-| v3.0.0 | not shipped yet | Mochi's world: homes, trail, garden, skills, postcards, festive outfits, clock skies, evolution scene, shopkeeper, welcome back |
+| v3.0.0 | 2026-12-25 | Mochi's world: homes, trail, garden, skills, postcards, festive outfits, clock skies, evolution scene, shopkeeper, welcome back |
 
 ## Open items
 
-- Live phone reminders need the owner to run `npm run push-keys` once (still pending).
-- v3.0.0 waits for Anson's test and "merge and ship". After shipping, open the live `/api/music/title.mp3`, `/api/music/title` and `/%61pi/music/title.mp3` without logging in: each must give 401 or the app's page, never a song.
 - Music on a real iPhone hasn't been tested by Claude (no device).
 - Homes and outfits reached in a season that ended before v3 aren't kept (New Game+ only started saving them in v3). `seasons.summary.level` has what a one-time fix would need.
 - Should music start switched on for invited people? Asked, not answered: it stays on at 40%.
