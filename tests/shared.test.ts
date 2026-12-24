@@ -53,6 +53,14 @@ describe("dates", () => {
     expect(new Date(closesAt("2026-10-18", tz, 4, 0)).toISOString()).toBe("2026-10-18T20:00:00.000Z");
     expect(new Date(closesAt("2026-10-18", tz, 0, 0)).toISOString()).toBe("2026-10-18T16:00:00.000Z");
   });
+  it("day starts at 0 with grace 4: today and yesterday are both open until 4 am", () => {
+    const at = (iso: string) => [gameDate(new Date(iso), tz, 0), closedThrough(new Date(iso), tz, 0, 4)];
+    // the 19th has begun (00:01 and 03:59 SGT) and the 18th is still open
+    expect(at("2026-10-18T16:01:00Z")).toEqual(["2026-10-19", "2026-10-17"]);
+    expect(at("2026-10-18T19:59:00Z")).toEqual(["2026-10-19", "2026-10-17"]);
+    // 04:00 SGT: the 18th closes
+    expect(at("2026-10-18T20:00:00Z")).toEqual(["2026-10-19", "2026-10-18"]);
+  });
   it("does calendar maths", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2024-03-01", -1)).toBe("2024-02-29");

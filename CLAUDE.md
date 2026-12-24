@@ -38,7 +38,7 @@ Update this line, "Release history" and "Open items" every time you ship.
 
 ## Commands
 
-`npm run dev` (http://localhost:5173) · `npm run typecheck` · `npx vitest run` (134 unit tests) · `npm run build` ·
+`npm run dev` (http://localhost:5173) · `npm run typecheck` · `npx vitest run` (135 unit tests) · `npm run build` ·
 `npm run test:api` (297 e2e checks, see below) · `npm run deploy` (check → build → D1 migrate → deploy) ·
 `npm run versions` / `npm run rollback`. Full list: README §16.
 
@@ -95,6 +95,7 @@ Update this line, "Release history" and "Open items" every time you ship.
   - **Big 3 / Today's Top N:** promise ≤N to-dos a day; kept = +50% AP & XP, broken = −5 HP.
   - **Grace hours** = the NEXT day's clock hour the day closes at (0 = midnight, 4 = 4 am).
   - **"Logging for Today / Yesterday" and the Quick log's day box stay exactly as in v2.11.0** (Anson insisted). While yesterday is open, the app stays on the day being logged after midnight; it never jumps to the new day by itself.
+    Anson's live rules are day start 0 and grace 4, so both days are open from midnight to 4 am. The toggle only shows while both are open: a localhost character with other rules (start 4, grace 7) shows it from 4 to 7 am only. Check the rules before calling it a bug.
 - **Body:**
   - BMI uses Singapore (Asian) cut-offs.
   - Weight trend bands: week <0.3 kg steady, 0.3–0.7 minor, ≥0.7 sharp. Month: <0.5 steady, 0.5–2 minor, ≥2 sharp. Keep the wording short.

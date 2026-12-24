@@ -3,9 +3,11 @@ dist/
 .wrangler/
 .dev.vars
 *.log
-# Personal legacy spreadsheets & backups never go into git
+# Personal legacy spreadsheets, backups & screen recordings never go into git
 *.xlsx
 backups/
+ap-life-quest-*.json
+Recording *.mp4
 # The soundtrack is other people's music: it stays on this PC and behind the login (shared/music.ts)
 Soundtrack/
 public/api/
