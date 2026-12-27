@@ -4,8 +4,7 @@ A personal, gamified life-tracker PWA (cozy pixel RPG + a pet called Mochi) that
 Excel reward system. Owner: Anson (Singapore). Invite-only: the owner plus people they invite; each
 person has private characters. Used mainly on an iPhone (home-screen PWA) and a Windows laptop.
 
-**Waiting for "merge and ship": v3.0.1** (15 more songs, music that recovers by itself) on `fix/soundtrack-always-plays`.
-**Current version: v3.0.0** (Mochi's world: ten looks and levelling features, plus the soundtrack and Log times planned as v2.12.0), shipped 2026-12-25.
+**Current version: v3.0.1** (15 more songs, music that recovers by itself; on top of v3.0.0, Mochi's world), shipped 2026-12-27.
 Update this line, "Release history" and "Open items" every time you ship.
 
 ## Read these instead of re-exploring
@@ -216,7 +215,7 @@ Update this line, "Release history" and "Open items" every time you ship.
 | v2.11.0 | 2026-12-17 | Simplified Chinese (Singapore) + pet chat |
 | v2.12.0 | never shipped alone | Soundtrack, times in the Log, bug-fix round (part of v3.0.0) |
 | v3.0.0 | 2026-12-25 | Mochi's world: homes, trail, garden, skills, postcards, festive outfits, clock skies, evolution scene, shopkeeper, welcome back |
-| v3.0.1 | not shipped yet | 15 more songs (29), music that recovers from slow downloads, calls and broken files |
+| v3.0.1 | 2026-12-27 | 15 more songs (29), music that recovers from slow downloads, calls and broken files |
 
 ## Open items
 
