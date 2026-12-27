@@ -3,6 +3,9 @@
 // - Browsers only allow sound after a tap, so the first song starts with the first tap or key press.
 // - Each song is downloaded once and kept on the device (Cache Storage), so it also plays offline.
 // - It plays through a volume knob in Web Audio, because an iPhone ignores <audio>.volume.
+// - The next song is fetched ahead, so a new section doesn't wait for a download. A slow or failed one is
+//   covered by a song already on the device, and tried again.
+// - Whatever stops the sound (a phone call, a broken file), the next tap or the check every few seconds restarts it.
 // - It steps aside while a voice memo records or plays (holdMusic) and while the app is in the background.
 import { useSyncExternalStore } from "react";
 import { drawTrack, musicFor, musicGain, SHOP_TRACK, trackById } from "../shared/music";
@@ -11,6 +14,9 @@ import { audioContext } from "./sound";
 const CACHE = "aplq-music-v1"; // public/sw.js keeps this one when it tidies up
 const SETTLE_MS = 300; // hopping quickly through sections only starts the last one's song
 const FADE_S = 0.35;
+const SLOW_MS = 1500; // a download slower than this is covered by a song the device already has
+const STALL_MS = 15_000; // no data for this long: the download is stuck
+const CHECK_MS = 3000;
 
 // ---- what should be playing ----
 let on = false;
@@ -19,12 +25,18 @@ let section: string | null = null; // the page on screen; null = no game open
 let holds = 0;
 let wanted: string | null = null; // the chosen song
 let bag: string[] = [];
+let upcoming: string | null = null; // the next random song, fetched ahead
+let paused = false; // paused with a headset or keyboard button, until the next tap or section
 
 // ---- what is playing ----
 let el: HTMLAudioElement | null = null;
 let gain: GainNode | null = null;
 let loaded: { id: string; url: string } | null = null;
 let unlocked = false; // has a tap allowed sound yet?
+let starting: string | null = null; // the song being fetched to play now
+let level = 0; // where the volume knob is heading
+let tries = 0; // failures in a row
+let retry: ReturnType<typeof setTimeout> | undefined;
 let job = 0; // the newest request wins
 let settle: ReturnType<typeof setTimeout> | undefined;
 let pausing: ReturnType<typeof setTimeout> | undefined;
@@ -38,7 +50,7 @@ export interface NowPlaying {
 let now: NowPlaying = { title: null, unavailable: false };
 const listeners = new Set<() => void>();
 function announce() {
-  const title = loaded && el && !el.paused && allowed() ? (trackById(loaded.id)?.title ?? null) : null;
+  const title = loaded && el && !el.paused && allowed() && audioContext()?.state !== "suspended" ? (trackById(loaded.id)?.title ?? null) : null;
   if (title === now.title && unavailable === now.unavailable) return;
   now = { title, unavailable };
   if ("mediaSession" in navigator) navigator.mediaSession.metadata = title ? new MediaMetadata({ title, artist: "AP Life Quest" }) : null;
@@ -47,7 +59,7 @@ function announce() {
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 export const useNowPlaying = () => useSyncExternalStore(subscribe, () => now);
 
-const allowed = () => on && !!section && holds === 0 && document.visibilityState === "visible";
+const allowed = () => on && !paused && !!section && holds === 0 && document.visibilityState === "visible";
 
 /**
  * How an iPhone treats our sound. "ambient" = like a game: it follows the silent switch and mixes with your own
@@ -83,19 +95,36 @@ function player(): HTMLAudioElement {
   if (el) return el;
   el = new Audio();
   el.preload = "auto";
-  el.addEventListener("ended", () => loaded && section && choose("random")); // (the Shop song loops)
+  el.addEventListener("ended", () => {
+    if (!loaded || !section) return; // (the Shop song loops)
+    if (starting && starting !== SHOP_TRACK) resume(); // the next song is still on its way: this one again
+    else if (!starting) choose("random");
+  });
+  el.addEventListener("error", () => loaded && el?.src === loaded.url && broken());
   el.addEventListener("play", announce);
   el.addEventListener("pause", announce);
+  setInterval(check, CHECK_MS);
+  if ("mediaSession" in navigator) {
+    const button = (stop: boolean) => () => ((paused = stop), sync());
+    try {
+      navigator.mediaSession.setActionHandler("pause", button(true));
+      navigator.mediaSession.setActionHandler("play", button(false));
+    } catch {
+      /* an older browser: its buttons just pause until the next check */
+    }
+  }
   const ctx = audioContext();
   if (ctx) {
     gain = ctx.createGain();
     gain.gain.value = 0;
     ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination);
+    ctx.addEventListener("statechange", () => (ctx.state === "running" && allowed() && el?.paused ? sync() : announce()));
   }
   return el;
 }
 
 function fadeTo(v: number, secs = FADE_S) {
+  level = v;
   if (gain) {
     const at = gain.context.currentTime;
     gain.gain.cancelScheduledValues(at);
@@ -103,106 +132,250 @@ function fadeTo(v: number, secs = FADE_S) {
   } else if (el) el.volume = v;
 }
 
-const GESTURES = ["click", "touchend", "keydown"] as const;
-function waitForTap() {
+/** The browser wants a tap before it plays anything (again). */
+function needTap() {
   unlocked = false;
-  GESTURES.forEach((g) => window.addEventListener(g, unlock, { capture: true, passive: true }));
+  announce();
 }
-function unlock() {
+
+/**
+ * Every tap and key press: the first one allows sound, and any later one brings it back if something stopped it.
+ * (Browsers only listen to a request made inside the tap itself, so nothing here may wait.)
+ */
+function onTap() {
+  paused = false;
   if (!allowed()) return; // nothing to play yet: a later tap will do
-  GESTURES.forEach((g) => window.removeEventListener(g, unlock, { capture: true }));
-  unlocked = true;
   const a = player();
-  void audioContext()?.resume();
-  if (!loaded) {
+  wake();
+  if (unlocked && !a.paused) return;
+  if (!unlocked && (!loaded || loaded.id !== wanted)) {
+    drop();
     const url = silence();
+    a.loop = false;
     a.src = url;
-    a.play().catch((e: Error) => e.name === "NotAllowedError" && waitForTap());
+    a.play().catch((e: Error) => e.name === "NotAllowedError" && needTap());
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
+  unlocked = true;
   sync();
 }
 
-/** The song's file: from this device if it was heard before, otherwise downloaded once and kept. */
-async function fetchSong(id: string): Promise<Blob | null> {
-  const url = `/api/music/${id}`;
-  const cache = await globalThis.caches?.open(CACHE).catch(() => null);
-  const hit = await cache?.match(url);
-  if (hit) return hit.blob();
-  const res = await fetch(url, { credentials: "same-origin" });
-  if (!res.ok) {
-    if (res.status === 404) unavailable = true;
-    return null;
-  }
-  const blob = await res.blob();
-  await cache?.put(url, new Response(blob, { headers: { "content-type": "audio/mpeg" } })).catch(() => undefined); // device full: fine
-  return blob;
+/** After a phone call or a while in the background the audio engine can be asleep. */
+function wake() {
+  const ctx = audioContext();
+  if (ctx && ctx.state !== "running") void ctx.resume().catch(() => undefined);
 }
 
-/** Offline or a failed download: something heard before is better than silence (never in the Shop). */
-async function anyKept(): Promise<{ id: string; blob: Blob } | null> {
-  const cache = await globalThis.caches?.open(CACHE).catch(() => null);
-  const ids = ((await cache?.keys()) ?? []).map((r) => new URL(r.url).pathname.split("/").pop()!).filter((id) => id !== SHOP_TRACK && trackById(id));
-  if (!ids.length) return null;
-  const id = ids[Math.floor(Math.random() * ids.length)];
-  return { id, blob: await (await cache!.match(`/api/music/${id}`))!.blob() };
+/** Forget the song in the player. */
+function drop() {
+  const url = loaded?.url;
+  loaded = null;
+  if (url) URL.revokeObjectURL(url);
+}
+
+const songUrl = (id: string) => `/api/music/${id}`;
+const openCache = () => globalThis.caches?.open(CACHE).catch(() => null);
+const saving = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+async function download(id: string): Promise<Blob | null> {
+  const stuck = new AbortController();
+  let timer = setTimeout(() => stuck.abort(), STALL_MS);
+  try {
+    const res = await fetch(songUrl(id), { credentials: "same-origin", signal: stuck.signal });
+    if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("audio/")) {
+      if (res.status === 404) unavailable = true;
+      return null;
+    }
+    const parts: BlobPart[] = [];
+    for (const reader = res.body!.getReader(); ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value as BlobPart);
+      clearTimeout(timer);
+      timer = setTimeout(() => stuck.abort(), STALL_MS);
+    }
+    const blob = new Blob(parts, { type: "audio/mpeg" });
+    if (!blob.size) return null;
+    unavailable = false;
+    // (kept for next time; playing doesn't wait for it, and a full device is fine)
+    void openCache()?.then((c) => c?.put(songUrl(id), new Response(blob, { headers: { "content-type": "audio/mpeg" } }))).catch(() => undefined);
+    return blob;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A song kept on this device. One the phone can't read any more is thrown away. */
+async function kept(id: string): Promise<Blob | null> {
+  try {
+    const blob = await (await (await openCache())?.match(songUrl(id)))?.blob();
+    if (blob?.size) return blob;
+    if (blob) await forget(id);
+  } catch {
+    await forget(id);
+  }
+  return null;
+}
+const forget = async (id: string) => void (await (await openCache())?.delete(songUrl(id)).catch(() => false));
+
+/** The song's file: from this device if it was heard before, otherwise downloaded (once, however often it's asked for). */
+const fetching = new Map<string, Promise<Blob | null>>();
+function fetchSong(id: string): Promise<Blob | null> {
+  let p = fetching.get(id);
+  if (!p) {
+    p = kept(id)
+      .then((blob) => blob ?? download(id))
+      .catch(() => null)
+      .finally(() => fetching.delete(id));
+    fetching.set(id, p);
+  }
+  return p;
+}
+
+/** Another song this device already has (never the Shop's). */
+async function anyKept(): Promise<Song | null> {
+  try {
+    const ids = ((await (await openCache())?.keys()) ?? [])
+      .map((r) => new URL(r.url).pathname.split("/").pop()!)
+      .filter((id) => id !== SHOP_TRACK && id !== loaded?.id && trackById(id));
+    while (ids.length) {
+      const [id] = ids.splice(Math.floor(Math.random() * ids.length), 1);
+      const blob = await kept(id);
+      if (blob) return { id, blob };
+    }
+  } catch {
+    /* no storage here */
+  }
+  return null;
+}
+
+interface Song {
+  id: string;
+  blob: Blob;
 }
 
 async function start(id: string) {
   const my = ++job;
+  starting = id;
+  clearTimeout(retry);
+  retry = undefined;
   const a = player();
   // in or out of the Shop, the old song goes straight away; otherwise it plays on until the new one is here
-  if (loaded && (id === SHOP_TRACK) !== (loaded.id === SHOP_TRACK)) fadeTo(0);
-  let song: { id: string; blob: Blob } | null = null;
-  try {
-    const blob = await fetchSong(id);
-    if (blob) {
-      song = { id, blob };
-      unavailable = false;
-    }
-  } catch {
-    /* offline: below */
+  const crossing = !!loaded && (id === SHOP_TRACK) !== (loaded.id === SHOP_TRACK);
+  if (crossing) fadeTo(0);
+  const asked = fetchSong(id).then((blob): Song | null => (blob ? { id, blob } : null));
+  let song: Song | null | undefined;
+  if (id === SHOP_TRACK) song = await asked;
+  else {
+    const silent = crossing || !loaded || a.paused || level === 0;
+    song = await (silent ? Promise.race([asked, wait(SLOW_MS).then(() => undefined)]) : asked);
+    song ??= (await anyKept()) ?? (await asked);
   }
-  if (!song && id !== SHOP_TRACK) song = await anyKept().catch(() => null);
-  if (my !== job) return; // another section was opened meanwhile
+  if (my !== job) return; // something else is wanted by now
   if (!song) {
+    starting = null;
+    if (loaded && loaded.id !== SHOP_TRACK && id !== SHOP_TRACK) {
+      wanted = loaded.id; // nothing else to be had: this one again
+      return resume();
+    }
     fadeTo(0);
     a.pause();
+    tryLater();
     return announce();
   }
   fadeTo(0);
-  if (loaded && !a.paused) await new Promise((ok) => setTimeout(ok, FADE_S * 1000));
+  if (loaded && !a.paused) await wait(FADE_S * 1000);
   if (my !== job) return;
-  const old = loaded?.url;
+  starting = null;
+  if (song.id !== id) upcoming = id; // it was slow: its turn comes next
+  drop();
   loaded = { id: song.id, url: URL.createObjectURL(song.blob) };
   wanted = song.id;
+  bag = bag.filter((x) => x !== song.id);
   a.src = loaded.url;
   a.loop = song.id === SHOP_TRACK;
-  if (old) URL.revokeObjectURL(old);
   resume();
-  void prepareShop();
+  void prepare();
 }
 
-/** Has the Shop song ready early, so walking into the Shop doesn't start with a silent download. */
-async function prepareShop() {
-  const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (!saving) await fetchSong(SHOP_TRACK).catch(() => null);
+/** Has the Shop song and the next random one ready early, so a new section doesn't start with a silent download. */
+async function prepare() {
+  if (saving()) return;
+  await fetchSong(SHOP_TRACK);
+  if (!upcoming || upcoming === loaded?.id) ({ id: upcoming, bag } = drawTrack(bag, loaded?.id ?? null));
+  await fetchSong(upcoming);
+}
+
+/** Nothing could be played: again soon, then less and less often. */
+function tryLater() {
+  clearTimeout(retry);
+  retry = setTimeout(
+    () => {
+      retry = undefined;
+      if (allowed() && unlocked && !starting) choose(section === "shop" ? "shop" : "random");
+    },
+    Math.min(60_000, 1000 * 2 ** tries++),
+  );
+}
+
+/** The player can't play this file: get a fresh copy, and if that's no better, something else. */
+const mended = new Set<string>();
+function broken() {
+  if (!loaded) return;
+  const { id } = loaded;
+  drop();
+  void forget(id).then(() => {
+    if (mended.has(id)) return tryLater();
+    mended.add(id);
+    sync();
+  });
+  announce();
 }
 
 function resume() {
   if (!allowed() || !unlocked || !loaded || !el) return;
   clearTimeout(pausing);
   audioSession("ambient");
-  const ctx = audioContext();
-  if (ctx && ctx.state !== "running") void ctx.resume();
+  wake();
   const mine = loaded;
   el.play().then(
     () => {
-      if (mine === loaded && allowed()) fadeTo(musicGain(volume));
+      if (mine !== loaded) return;
+      tries = 0;
+      // (not while the Shop's song is replacing this one, or the other way round)
+      const leaving = starting && (starting === SHOP_TRACK) !== (mine.id === SHOP_TRACK);
+      if (allowed() && !leaving) fadeTo(musicGain(volume));
       announce();
     },
-    (e: Error) => e.name === "NotAllowedError" && waitForTap(),
+    (e: Error) => {
+      if (e.name === "NotAllowedError") needTap();
+      else if (e.name === "NotSupportedError" && mine === loaded) broken();
+      // (AbortError: paused or replaced meanwhile)
+    },
   );
+}
+
+/** Every few seconds: is the music that should be playing really playing? */
+let lastAt = -1;
+let stuck = 0;
+function check() {
+  if (!allowed() || !unlocked || !wanted || starting || retry || !el) return void (stuck = 0);
+  const ctx = audioContext();
+  if (ctx && ctx.state !== "running") {
+    wake(); // (if the phone insists on a tap, the next one does it)
+    return announce();
+  }
+  if (loaded?.id !== wanted || el.paused) return sync();
+  stuck = el.currentTime === lastAt ? stuck + 1 : 0;
+  lastAt = el.currentTime;
+  if (stuck === 2) void ctx?.suspend().then(() => ctx.resume()).catch(() => undefined);
+  else if (stuck >= 4) {
+    stuck = 0;
+    drop();
+    return sync();
+  }
+  if (level !== musicGain(volume)) fadeTo(musicGain(volume));
 }
 
 /** Makes what you hear match what should be playing. */
@@ -219,14 +392,29 @@ function sync() {
     audioSession("auto");
     return announce();
   }
-  if (!unlocked || !wanted) return;
-  if (loaded?.id === wanted) resume();
-  else void start(wanted);
+  if (!wanted) return;
+  if (!unlocked) {
+    if (!saving()) void fetchSong(wanted); // ready for the first tap
+    return announce();
+  }
+  if (loaded?.id === wanted) {
+    if (starting) {
+      job++; // back before the other song arrived (out of the Shop and in again): it mustn't take over
+      starting = null;
+    }
+    resume();
+  } else if (starting !== wanted) void start(wanted);
 }
 
 function choose(what: "shop" | "random") {
+  paused = false;
   if (what === "shop") wanted = SHOP_TRACK;
-  else ({ id: wanted, bag } = drawTrack(bag, loaded?.id ?? wanted));
+  // a new random song is already on its way (or waits for the first tap): that's the one, however many sections go by
+  else if (!wanted || wanted === SHOP_TRACK || (unlocked && starting !== wanted)) {
+    if (upcoming && upcoming !== loaded?.id) wanted = upcoming;
+    else ({ id: wanted, bag } = drawTrack(bag, loaded?.id ?? wanted));
+    upcoming = null;
+  }
   sync();
 }
 
@@ -240,6 +428,7 @@ export function musicSection(page: string | null) {
     on = false; // the next game loaded says what it wants
     wanted = null;
     job++;
+    starting = null;
     return sync();
   }
   settle = setTimeout(() => {
@@ -255,10 +444,7 @@ export function setMusic(isOn: boolean, vol: number) {
   volume = vol;
   if (isOn !== on) {
     on = isOn;
-    if (isOn && !unlocked) {
-      waitForTap();
-      if (navigator.userActivation?.isActive) unlock(); // switched on by a tap just now: that one counts
-    }
+    if (isOn && navigator.userActivation?.isActive) onTap(); // switched on by a tap just now: that one counts
     sync();
   } else if (louder && allowed() && el && !el.paused) fadeTo(musicGain(volume), 0.1);
 }
@@ -281,4 +467,12 @@ export function holdMusic(): () => void {
   };
 }
 
-if (typeof document !== "undefined") document.addEventListener("visibilitychange", sync);
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", sync);
+  window.addEventListener("pageshow", sync);
+  window.addEventListener("online", () => {
+    tries = 0;
+    if (retry) tryLater();
+  });
+  for (const g of ["click", "touchend", "keydown"]) window.addEventListener(g, onTap, { capture: true, passive: true });
+}

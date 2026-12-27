@@ -4,6 +4,7 @@ A personal, gamified life-tracker PWA (cozy pixel RPG + a pet called Mochi) that
 Excel reward system. Owner: Anson (Singapore). Invite-only: the owner plus people they invite; each
 person has private characters. Used mainly on an iPhone (home-screen PWA) and a Windows laptop.
 
+**Waiting for "merge and ship": v3.0.1** (15 more songs, music that recovers by itself) on `fix/soundtrack-always-plays`.
 **Current version: v3.0.0** (Mochi's world: ten looks and levelling features, plus the soundtrack and Log times planned as v2.12.0), shipped 2026-12-25.
 Update this line, "Release history" and "Open items" every time you ship.
 
@@ -157,7 +158,8 @@ Update this line, "Release history" and "Open items" every time you ship.
 - `ledger.ts` is UTC text without a zone: show it with `storedWhen` or `storedDate` (`shared/dates.ts`), never `new Date(ts)`.
 - **Pages** load with `lazyPage` and sit in a `Boundary` (`src/components/Boundary.tsx`). The server answers a missing build file with `index.html` and status 200, so `sw.js` must never cache HTML under a file name.
 - **Forms:** `Field` is a `<label>`: a tap anywhere in it presses its first button. Use `<Field group>` around chips and button groups. Buttons that save go through `useSolo` (`ui.tsx`), so a double tap saves once.
-- **Music** (`src/music.ts`): iPhones ignore `<audio>.volume`, so it plays through a Web Audio gain. Anything that records or plays audio must call `holdMusic()`. On the Vite dev server an encoded address (`/%61pi/music/…`) skips the login check; the production build answers 401.
+- **Music** (`src/music.ts`): iPhones ignore `<audio>.volume`, so it plays through a Web Audio gain. Anything that records or plays audio must call `holdMusic()`.
+  The next song is fetched ahead, and `onTap`, `check` and `tryLater` restart whatever stopped. After any change there, run `.claude/tools/music-check.cjs` (see its header): it breaks things on purpose and visits every section. On the Vite dev server an encoded address (`/%61pi/music/…`) skips the login check; the production build answers 401.
 - D1 returns BLOB columns as number arrays: convert with `Uint8Array.from` (see `worker/highway.ts`).
 - The Miniflare dev proxy on Windows breaks the next request if a POST body is left unread. The middleware drains bodies; keep that.
 - After any `vite build`, `.wrangler/deploy/config.json` redirects wrangler to the built config. Stale builds can carry an old database id.
@@ -214,6 +216,7 @@ Update this line, "Release history" and "Open items" every time you ship.
 | v2.11.0 | 2026-12-17 | Simplified Chinese (Singapore) + pet chat |
 | v2.12.0 | never shipped alone | Soundtrack, times in the Log, bug-fix round (part of v3.0.0) |
 | v3.0.0 | 2026-12-25 | Mochi's world: homes, trail, garden, skills, postcards, festive outfits, clock skies, evolution scene, shopkeeper, welcome back |
+| v3.0.1 | not shipped yet | 15 more songs (29), music that recovers from slow downloads, calls and broken files |
 
 ## Open items
 
