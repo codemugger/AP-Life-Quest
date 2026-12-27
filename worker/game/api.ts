@@ -60,7 +60,7 @@ import { isPalette, THEME_CHOICES, type ThemeChoice } from "../../shared/themes"
 import { buildState } from "../state";
 import { album, garden, skills } from "../world";
 
-export const VERSION = "3.0.0";
+export const VERSION = "3.0.1";
 
 type GameEnv = { Bindings: { DB: D1Database; VAPID?: Vapid | null; CHAR_ID?: string | null } };
 type C = Context<GameEnv>;

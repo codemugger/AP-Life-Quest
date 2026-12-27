@@ -21,7 +21,7 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null);
 
-function applyAudio(s: GameState["settings"]) {
+export function applyAudio(s: GameState["settings"]) {
   setSoundEnabled(s.sound);
   // (a save from before v2.12, kept on this device, has no music settings yet)
   setMusic(s.music ?? DEFAULT_SETTINGS.music, s.music_volume ?? DEFAULT_SETTINGS.music_volume);

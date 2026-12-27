@@ -5,7 +5,8 @@ import { api, clearCachedStates, readCache, setCharacter, writeCache } from "./a
 import { AccountProvider, useAccount, type Me } from "./account";
 import { FxProvider, useFx } from "./fx";
 import { reminderDue } from "./notes";
-import { GameProvider, useGame } from "./store";
+import { applyAudio, GameProvider, useGame } from "./store";
+import type { GameState } from "../shared/types";
 import { Pet } from "./sprites";
 import { Boundary, lazyPage } from "./components/Boundary";
 import { Hud } from "./components/Hud";
@@ -280,8 +281,13 @@ function Authed({ onLoggedOut }: { onLoggedOut: () => void }) {
   const { page } = useRoute();
   useEffect(() => musicSection(page), [page]);
   useEffect(() => () => musicSection(null), []); // logged out
-  if (usePlayLink()) return <Splash />;
   const cid = account.characters.some((c) => c.id === account.user.last_character) ? account.user.last_character : null;
+  // sound on or off as last seen on this device: no waiting for the server, also offline and on the account pages
+  useEffect(() => {
+    const seen = cid ? readCache<GameState>(cid) : null;
+    if (seen) applyAudio(seen.settings);
+  }, [cid]);
+  if (usePlayLink()) return <Splash />;
   if (ACCOUNT_PAGES.includes(page) || !cid) return <AccountShell page={cid ? page : ACCOUNT_PAGES.includes(page) ? page : "characters"} />;
   setCharacter(cid);
   return (

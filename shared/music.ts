@@ -31,6 +31,21 @@ export const TRACKS: readonly Track[] = [
   { id: "queens-garden", title: "Queen's Garden", file: "141. Queen's Garden.mp3" },
   { id: "crystal-cave", title: "Crystal Cave", file: "145. Crystal Cave.mp3" },
   { id: "rien-village", title: "Rien Village", file: "147. Rien Village.mp3" },
+  { id: "go-picnic", title: "Go Picnic", file: "02. Go Picnic.mp3" },
+  { id: "missing-you", title: "Missing You", file: "15. Missing You.mp3" },
+  { id: "blue-sky", title: "Blue Sky", file: "18. Blue Sky.mp3" },
+  { id: "shinin-harbor", title: "Shinin' Harbor", file: "24. Shinin' Harbor.mp3" },
+  { id: "warm-regard", title: "Warm Regard", file: "26. Warm Regard.mp3" },
+  { id: "flying-in-a-blue-dream", title: "Flying in a Blue Dream", file: "36. Flying in a Blue Dream.mp3" },
+  { id: "aquarium", title: "Aquarium", file: "58. Aquarium.mp3" },
+  { id: "deep-sea", title: "Deep Sea", file: "65. Deep Sea.mp3" },
+  { id: "ariant", title: "Ariant", file: "75. Ariant.mp3" },
+  { id: "hot-desert", title: "Hot Desert", file: "80. Hot Desert.mp3" },
+  { id: "feeling", title: "Feeling", file: "112. Feeling.mp3" },
+  { id: "dusk-of-god", title: "Dusk of God", file: "129. Dusk of God.mp3" },
+  { id: "repentance", title: "Repentance", file: "133. Repentance.mp3" },
+  { id: "bamboo-gym", title: "Bamboo Gym", file: "144. Bamboo Gym.mp3" },
+  { id: "kerning-square-field", title: "Kerning Square Field", file: "158. Kerning Square Field.mp3" },
 ];
 
 export const trackById = (id: string) => TRACKS.find((x) => x.id === id);

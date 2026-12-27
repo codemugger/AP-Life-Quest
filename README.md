@@ -210,8 +210,9 @@ The 4D and TOTO picks are purely random (your browser's secure random numbers), 
 **🎵 Background music** (Settings → 🎨 Look & sound → *Background music*): **Shop BGM** plays in the Shop, only in the Shop, and nothing else plays there. Every other section starts a random song from the rest of the soundtrack; all of them come up before one repeats. Untick the box to mute it, drag *Volume* (it starts at 40%), or tap **⏭ Next song**. It's separate from the sound effects switch, and both belong to the character.
 
 - Phones and browsers only allow sound after a tap, so the first song starts with your first tap.
+- The next song is fetched ahead of time. If one is slow or fails, a song your device already has plays instead and the app tries again. If a phone call or another app stops the sound, it comes back by itself or with your next tap.
 - Music stops while you record or play a voice memo, and when the app is in the background.
-- Each song is downloaded once (1.6–6.5 MB, about 45 MB for all 14) and kept on the device, so it also plays offline.
+- Each song is downloaded once (1.3–6.5 MB, about 93 MB for all 29) and kept on the device, so it also plays offline.
 
 **🖼️ Pictures:** you can add pictures to quests, events, goals, shop items, vouchers, achievements and sprint bosses. When adding one you choose:
 
@@ -594,7 +595,7 @@ Local data lives in `.wrangler/state` (git-ignored). Delete it and re-run `npm r
 | "Storage is full" | Settings → delete old save points or remove unused pictures; empty the notebook trash |
 | Voice memo says the microphone is blocked | iPhone: Settings → Safari (or the home-screen app) → Microphone → Allow. Laptop: click the 🔒 in the address bar → Microphone → Allow |
 | "This note was changed on another device" | Choose **Load theirs** (keep the other device's version) or **Keep mine** (overwrite with this one) |
-| No music | It starts with your first tap. Check Settings → Background music and its volume, and the iPhone's silent switch (music follows it, like a game). "The songs aren't on this server" means the last deploy was made without the `Soundtrack/` folder |
+| No music | It starts with your first tap, and any tap brings it back. Check Settings → Background music and its volume, and the iPhone's silent switch (music follows it, like a game). "The songs aren't on this server" means the last deploy was made without the `Soundtrack/` folder |
 | "Oops, this page tripped" | Tap **Reload**; your data is on the server. If it keeps happening on one page, note which one: that's a bug to fix |
 | Phone reminders don't arrive | iPhone: open the app from the Home Screen icon (not Safari), turn them on again in Settings → Phone reminders, and check iPhone Settings → Notifications → AP Life Quest. Use **Send a test**. Focus modes can hold notifications back |
 | Imported dates look swapped (e.g. 7 Nov became 11 Jul) | In the import preview, switch *Dates are written* to the other order |

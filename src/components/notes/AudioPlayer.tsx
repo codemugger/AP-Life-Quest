@@ -62,6 +62,7 @@ export function AudioPlayer({ id, src, duration = 0, label }: { id?: number; src
         src={src ?? (id ? mediaUrl(id) : undefined)}
         onPlay={() => setPlaying(true)}
         onPause={() => (setPlaying(false), release())}
+        onError={() => (setPlaying(false), release())}
         onEnded={() => (setPlaying(false), setPos(0), release())}
         onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0 && setLen(e.currentTarget.duration)}
